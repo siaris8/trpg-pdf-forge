@@ -49,16 +49,25 @@ function requireProjectId(value) {
   return id;
 }
 
-function root(ctx) {
-  return resolveSheetRoot(ctx);
+/** The Session workspace the UI reports for this request (`?cwd=`), if any. */
+function workspaceOf(request) {
+  try {
+    return new URL(request.url).searchParams.get('cwd') || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-async function knownRoots(ctx) {
-  return resolveSheetRoots(ctx);
+function root(ctx, workspace) {
+  return resolveSheetRoot(ctx, workspace);
 }
 
-async function rootOf(ctx, id) {
-  const found = await findSheetRoot(await knownRoots(ctx), id);
+async function knownRoots(ctx, workspace) {
+  return resolveSheetRoots(ctx, workspace);
+}
+
+async function rootOf(ctx, id, workspace) {
+  const found = await findSheetRoot(await knownRoots(ctx, workspace), id);
   if (!found) throw httpError(404, '找不到这个项目。');
   return found;
 }
@@ -70,9 +79,10 @@ async function knownRoot(ctx, value) {
   return found;
 }
 
-async function info(ctx, assetsDir, version) {
-  const current = root(ctx);
-  const roots = await knownRoots(ctx);
+async function info(ctx, assetsDir, version, request) {
+  const workspace = workspaceOf(request);
+  const current = root(ctx, workspace);
+  const roots = await knownRoots(ctx, workspace);
   return json({
     ok: true,
     version,
@@ -86,7 +96,7 @@ async function info(ctx, assetsDir, version) {
 
 async function create(ctx, assetsDir, request) {
   const input = await bodyJson(request);
-  const project = await createSheetProject(root(ctx), assetsDir, input);
+  const project = await createSheetProject(root(ctx, workspaceOf(request)), assetsDir, input);
   return json({ ok: true, project });
 }
 
@@ -95,19 +105,21 @@ async function upload(ctx, request) {
   const url = new URL(request.url);
   const projectId = requireProjectId(url.searchParams.get('projectId'));
   const name = url.searchParams.get('name') || '';
-  const file = await saveSheetSource(await rootOf(ctx, projectId), projectId, name, Readable.fromWeb(request.body), MAX_SOURCE_BYTES);
+  const found = await rootOf(ctx, projectId, workspaceOf(request));
+  const file = await saveSheetSource(found, projectId, name, Readable.fromWeb(request.body), MAX_SOURCE_BYTES);
   return json(file);
 }
 
 async function finalize(ctx, request) {
   const input = await bodyJson(request);
   const projectId = requireProjectId(input.projectId);
-  return json(await finalizeSheetProject(await rootOf(ctx, projectId), projectId));
+  return json(await finalizeSheetProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId));
 }
 
-async function list(ctx) {
-  const roots = await knownRoots(ctx);
-  return json({ ok: true, root: root(ctx), roots, projects: await listAllSheetProjects(roots) });
+async function list(ctx, request) {
+  const workspace = workspaceOf(request);
+  const roots = await knownRoots(ctx, workspace);
+  return json({ ok: true, root: root(ctx, workspace), roots, projects: await listAllSheetProjects(roots) });
 }
 
 async function action(ctx, request) {
@@ -115,7 +127,7 @@ async function action(ctx, request) {
   const projectId = requireProjectId(input.projectId);
   const decision = input.decision === 'approve' ? 'approve' : input.decision === 'changes' ? 'changes' : null;
   if (!decision) throw httpError(400, '审核决定无效。');
-  return json(await writeSheetReview(await rootOf(ctx, projectId), projectId, decision, input.note));
+  return json(await writeSheetReview(await rootOf(ctx, projectId, workspaceOf(request)), projectId, decision, input.note));
 }
 
 async function file(ctx, request) {
@@ -123,7 +135,7 @@ async function file(ctx, request) {
   const projectId = requireProjectId(url.searchParams.get('projectId'));
   const relative = url.searchParams.get('path') || '';
   if (!relative) throw httpError(400, '缺少文件路径。');
-  const { dir } = await loadSheetProject(await rootOf(ctx, projectId), projectId);
+  const { dir } = await loadSheetProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
   const { file: resolved, size } = await sheetFileStat(dir, relative);
   const extension = path.extname(resolved).toLowerCase();
   let type = mimeFor(resolved);
@@ -162,13 +174,13 @@ async function demo(assetsDir, request) {
 async function remove(ctx, request) {
   const input = await bodyJson(request);
   const projectId = requireProjectId(input.projectId);
-  const projectRoot = await rootOf(ctx, projectId);
+  const projectRoot = await rootOf(ctx, projectId, workspaceOf(request));
   const trashed = await trashProject(projectRoot, projectId, 'sheet');
   return json({ ok: true, trashed });
 }
 
-async function trashList(ctx) {
-  const roots = await knownRoots(ctx);
+async function trashList(ctx, request) {
+  const roots = await knownRoots(ctx, workspaceOf(request));
   const items = [];
   for (const projectRoot of roots) {
     items.push(...(await listTrash(projectRoot, 'sheet')));
@@ -195,14 +207,14 @@ async function trashPurge(ctx, request) {
 export function installSheetRoutes(ctx, options) {
   const assetsDir = options.assetsDir;
   const handlers = [
-    { path: '/api/trpg-sheets/info', methods: ['GET'], requestBody: 'buffered', fetch: () => info(ctx, assetsDir, options.version).catch(failure) },
+    { path: '/api/trpg-sheets/info', methods: ['GET'], requestBody: 'buffered', fetch: (request) => info(ctx, assetsDir, options.version, request).catch(failure) },
     { path: '/api/trpg-sheets/projects', methods: ['POST'], requestBody: 'buffered', fetch: (request) => create(ctx, assetsDir, request).catch(failure) },
     { path: '/api/trpg-sheets/upload', methods: ['POST'], requestBody: 'buffered', fetch: (request) => upload(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/finalize', methods: ['POST'], requestBody: 'buffered', fetch: (request) => finalize(ctx, request).catch(failure) },
-    { path: '/api/trpg-sheets/list', methods: ['POST'], requestBody: 'buffered', fetch: () => list(ctx).catch(failure) },
+    { path: '/api/trpg-sheets/list', methods: ['POST'], requestBody: 'buffered', fetch: (request) => list(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/action', methods: ['POST'], requestBody: 'buffered', fetch: (request) => action(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/delete', methods: ['POST'], requestBody: 'buffered', fetch: (request) => remove(ctx, request).catch(failure) },
-    { path: '/api/trpg-sheets/trash/list', methods: ['POST'], requestBody: 'buffered', fetch: () => trashList(ctx).catch(failure) },
+    { path: '/api/trpg-sheets/trash/list', methods: ['POST'], requestBody: 'buffered', fetch: (request) => trashList(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/trash/restore', methods: ['POST'], requestBody: 'buffered', fetch: (request) => trashRestore(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/trash/purge', methods: ['POST'], requestBody: 'buffered', fetch: (request) => trashPurge(ctx, request).catch(failure) },
     { path: '/api/trpg-sheets/file', methods: ['GET'], requestBody: 'buffered', fetch: (request) => file(ctx, request).catch(failure) },

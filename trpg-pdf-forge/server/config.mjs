@@ -32,22 +32,38 @@ function sessionWorkspace(ctx) {
   }
 }
 
+/** The UI-supplied Session workspace, when it is an absolute directory path. */
+function requestedWorkspace(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const resolved = path.resolve(value.trim());
+    return path.isAbsolute(resolved) ? resolved : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Root that receives newly created PDF projects: explicit override, else the
- * live session workspace (so the Agent keeps write permission), else the profile.
+ * workspace the UI says the current Session is in, else the most recently
+ * created live Session, else the profile.
  * Recomputed on every call; no process-wide cache to go stale.
  */
-export function resolveProjectsRoot(ctx) {
+export function resolveProjectsRoot(ctx, workspace) {
   const override = process.env.TRPG_STUDIO_ROOT;
   if (override) return path.resolve(override);
+  const base = requestedWorkspace(workspace);
+  if (base) return path.join(base, PROJECTS_DIRNAME);
   const cwd = sessionWorkspace(ctx);
   if (cwd) return path.join(path.resolve(cwd), PROJECTS_DIRNAME);
   return path.join(resolveProfileBase(), PROJECTS_DIRNAME);
 }
 
 /** Root that receives newly created Excel sheet projects (sibling of the PDF root). */
-export function resolveSheetRoot(ctx) {
+export function resolveSheetRoot(ctx, workspace) {
   const override = process.env.TRPG_SHEET_ROOT;
   if (override) return path.resolve(override);
+  const base = requestedWorkspace(workspace);
+  if (base) return path.join(base, SHEET_DIRNAME);
   return path.join(path.dirname(resolveProjectsRoot(ctx)), SHEET_DIRNAME);
 }

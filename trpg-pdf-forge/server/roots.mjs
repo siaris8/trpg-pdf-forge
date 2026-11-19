@@ -224,18 +224,18 @@ async function rootsFor(ctx, { current, dirname, allowOverride }) {
 }
 
 /** Every known PDF project root, newest source first. */
-export async function resolveProjectRoots(ctx) {
+export async function resolveProjectRoots(ctx, workspace) {
   return rootsFor(ctx, {
-    current: resolveProjectsRoot(ctx),
+    current: resolveProjectsRoot(ctx, workspace),
     dirname: PROJECTS_DIRNAME,
     allowOverride: Boolean(process.env.TRPG_STUDIO_ROOT),
   });
 }
 
 /** Every known Excel sheet root, paired with the project roots. */
-export async function resolveSheetRoots(ctx) {
+export async function resolveSheetRoots(ctx, workspace) {
   return rootsFor(ctx, {
-    current: resolveSheetRoot(ctx),
+    current: resolveSheetRoot(ctx, workspace),
     dirname: SHEET_DIRNAME,
     allowOverride: Boolean(process.env.TRPG_SHEET_ROOT),
   });

@@ -132,6 +132,64 @@ test('routes create, upload, finalize, list and serve a project', async () => {
   }
 });
 
+test('creates projects in the workspace the UI reports', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-routes-cwd-'));
+  const workspace = path.join(base, 'workspace');
+  const assets = path.join(base, 'assets');
+  await fs.mkdir(workspace, { recursive: true });
+  await fs.mkdir(assets, { recursive: true });
+  await fs.writeFile(path.join(assets, 'INSTRUCTIONS.md'), '# instructions\n', 'utf8');
+  await fs.writeFile(path.join(assets, 'STYLE.md'), '# style\n', 'utf8');
+  await fs.writeFile(path.join(assets, 'theme.css'), 'body{}\n', 'utf8');
+  const previous = {
+    studio: process.env.TRPG_STUDIO_ROOT,
+    profile: process.env.DSH_PROFILE_DIR,
+    home: process.env.DSH_HOME,
+  };
+  delete process.env.TRPG_STUDIO_ROOT;
+  process.env.DSH_PROFILE_DIR = path.join(base, 'profile');
+  process.env.DSH_HOME = path.join(base, 'home');
+  const routes = new Map();
+  const ctx = {
+    connection: { fetch: { register(route) { routes.set(route.path, route); return () => {}; } } },
+    effect(callback) { return callback(); },
+    sessions: { list: () => [] },
+  };
+  const cwd = encodeURIComponent(workspace);
+  try {
+    installRoutes(ctx, { assetsDir: assets, version: packageVersion });
+    const info = await (await routes.get('/api/trpg-studio/info').fetch(
+      new Request(`http://dsh.internal/api/trpg-studio/info?cwd=${cwd}`),
+    )).json();
+    assert.equal(info.root, path.join(workspace, 'trpg-projects'));
+
+    const created = await (await routes.get('/api/trpg-studio/projects').fetch(
+      new Request(`http://dsh.internal/api/trpg-studio/projects?cwd=${cwd}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: '工作区项目', glossaryMode: 'blank' }),
+      }),
+    )).json();
+    const projectDir = path.join(workspace, 'trpg-projects', created.project.id);
+    assert.equal(await fs.stat(projectDir).then(() => true), true);
+
+    const listed = await (await routes.get('/api/trpg-studio/list').fetch(new Request(
+      `http://dsh.internal/api/trpg-studio/list?cwd=${cwd}`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+    ))).json();
+    assert.equal(listed.root, path.join(workspace, 'trpg-projects'));
+    assert.ok(listed.projects.some((project) => project.id === created.project.id));
+  } finally {
+    if (previous.studio === undefined) delete process.env.TRPG_STUDIO_ROOT;
+    else process.env.TRPG_STUDIO_ROOT = previous.studio;
+    if (previous.profile === undefined) delete process.env.DSH_PROFILE_DIR;
+    else process.env.DSH_PROFILE_DIR = previous.profile;
+    if (previous.home === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous.home;
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
 test('aggregates and deletes projects that live in another workspace', async () => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-routes-multi-'));
   const profile = path.join(base, 'profile');

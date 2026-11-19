@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'trpg-studio';
     const API = '/api/trpg-studio';
     const SHEET_API = '/api/trpg-sheets';
-    const FALLBACK_VERSION = '3.0.1';
+    const FALLBACK_VERSION = '3.0.2';
     const MAX_PDF = 150 * 1024 * 1024;
 
     const zh = {
@@ -897,8 +897,39 @@ window.__ModuleLoader__.load({
       return String(file || '').split(/[\\/]/).pop() || '';
     }
 
+    let runtimeCtx = null;
+    let lastSessionWorkspace = '';
+
+    /**
+     * Workspace of the Session currently shown in the main view. A global panel
+     * releases that reference while it is open, so the last seen value is kept.
+     * The Host uses this as the parent of `trpg-projects`, which keeps a new
+     * project inside the workspace the user is actually working in instead of
+     * the most recently created Session's workspace.
+     */
+    function currentWorkspace() {
+      try {
+        const list = runtimeCtx?.sessions?.list;
+        const snapshot = typeof list?.getSnapshot === 'function' ? list.getSnapshot() : typeof list === 'function' ? list() : null;
+        const rows = Array.isArray(snapshot?.byId) ? snapshot.byId : Object.values(snapshot?.byId || {});
+        const visible = rows.find((row) => (row?.retainedBy?.mainView ?? 0) > 0 && typeof row?.cwd === 'string' && row.cwd.trim());
+        if (visible) lastSessionWorkspace = visible.cwd;
+      } catch {
+        // Session listing is best effort; without it the Host falls back.
+      }
+      return lastSessionWorkspace || undefined;
+    }
+
+    /** Every request carries the Session workspace, so create/list/file agree on the root. */
+    function withWorkspace(path) {
+      const workspace = currentWorkspace();
+      if (!workspace) return path;
+      const joiner = path.includes('?') ? '&' : '?';
+      return `${path}${joiner}cwd=${encodeURIComponent(workspace)}`;
+    }
+
     async function api(path, options = {}, base = API) {
-      const response = await fetch(`${base}${path}`, {
+      const response = await fetch(`${base}${withWorkspace(path)}`, {
         credentials: 'same-origin',
         ...options,
         headers: {
@@ -922,6 +953,8 @@ window.__ModuleLoader__.load({
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         const query = new URLSearchParams({ projectId, kind, name: file.name });
+        const workspace = currentWorkspace();
+        if (workspace) query.set('cwd', workspace);
         xhr.open('POST', `${base}/upload?${query.toString()}`);
         xhr.withCredentials = true;
         xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
@@ -953,6 +986,8 @@ window.__ModuleLoader__.load({
 
     function fileUrl(project, relative, download = false, base = API) {
       const query = new URLSearchParams({ projectId: project.id, path: relative });
+      const workspace = currentWorkspace();
+      if (workspace) query.set('cwd', workspace);
       if (download) query.set('download', '1');
       return `${base}/file?${query.toString()}`;
     }
@@ -2598,8 +2633,19 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'layout'],
+      inject: ['slots', 'locale', 'layout', 'sessions'],
       apply(ctx) {
+        runtimeCtx = ctx;
+        // Capture the workspace while a Conversation is still in the main view:
+        // opening this global panel releases that reference.
+        const capture = () => { currentWorkspace(); };
+        capture();
+        const bootTimer = globalThis.setTimeout?.(capture, 1200) ?? null;
+        const watchTimer = globalThis.setInterval?.(capture, 3000) ?? null;
+        ctx.effect(() => () => {
+          if (bootTimer !== null) globalThis.clearTimeout?.(bootTimer);
+          if (watchTimer !== null) globalThis.clearInterval?.(watchTimer);
+        }, 'trpg-studio: workspace watch');
         ctx.effect(() => ctx.locale.register(NS, strings), 'trpg-studio: dictionaries');
         const t = ctx.locale.bind(NS);
         ctx.slots.inject('main', function* () {

@@ -61,17 +61,26 @@ function requireProjectId(value) {
   return safeProjectId(value);
 }
 
-function root(ctx) {
-  return resolveProjectsRoot(ctx);
+/** The Session workspace the UI reports for this request (`?cwd=`), if any. */
+function workspaceOf(request) {
+  try {
+    return new URL(request.url).searchParams.get('cwd') || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-async function knownRoots(ctx) {
-  return resolveProjectRoots(ctx);
+function root(ctx, workspace) {
+  return resolveProjectsRoot(ctx, workspace);
+}
+
+async function knownRoots(ctx, workspace) {
+  return resolveProjectRoots(ctx, workspace);
 }
 
 /** Resolve the root that owns a project id (projects may live in any known workspace). */
-async function rootOf(ctx, id) {
-  const found = await findProjectRoot(await knownRoots(ctx), id);
+async function rootOf(ctx, id, workspace) {
+  const found = await findProjectRoot(await knownRoots(ctx, workspace), id);
   if (!found) throw httpError(404, '找不到这个项目。');
   return found;
 }
@@ -84,9 +93,10 @@ async function knownRoot(ctx, value) {
   return found;
 }
 
-async function info(ctx, assetsDir, version) {
-  const current = root(ctx);
-  const roots = await knownRoots(ctx);
+async function info(ctx, assetsDir, version, request) {
+  const workspace = workspaceOf(request);
+  const current = root(ctx, workspace);
+  const roots = await knownRoots(ctx, workspace);
   return json({
     ok: true,
     version,
@@ -102,7 +112,7 @@ async function info(ctx, assetsDir, version) {
 
 async function create(ctx, assetsDir, request) {
   const input = await bodyJson(request);
-  const project = await createProject(root(ctx), assetsDir, input);
+  const project = await createProject(root(ctx, workspaceOf(request)), assetsDir, input);
   return json({ ok: true, project });
 }
 
@@ -114,21 +124,23 @@ async function upload(ctx, request) {
   if (!['source', 'glossary', 'asset'].includes(kind)) throw httpError(400, '上传类型无效。');
   const name = url.searchParams.get('name') || '';
   const limit = kind === 'source' ? MAX_PDF_BYTES : kind === 'glossary' ? MAX_GLOSSARY_BYTES : MAX_ASSET_BYTES;
-  const file = await saveUpload(await rootOf(ctx, projectId), projectId, kind, name, Readable.fromWeb(request.body), limit);
+  const found = await rootOf(ctx, projectId, workspaceOf(request));
+  const file = await saveUpload(found, projectId, kind, name, Readable.fromWeb(request.body), limit);
   return json(file);
 }
 
 async function finalize(ctx, request) {
   const input = await bodyJson(request);
   const projectId = requireProjectId(input.projectId);
-  const result = await finalizeProject(await rootOf(ctx, projectId), projectId);
+  const result = await finalizeProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
   return json(result);
 }
 
-async function list(ctx, assetsDir) {
-  const roots = await knownRoots(ctx);
+async function list(ctx, assetsDir, request) {
+  const workspace = workspaceOf(request);
+  const roots = await knownRoots(ctx, workspace);
   const projects = await listAllProjects(roots, assetsDir);
-  return json({ ok: true, root: root(ctx), roots, projects });
+  return json({ ok: true, root: root(ctx, workspace), roots, projects });
 }
 
 async function action(ctx, request) {
@@ -136,7 +148,7 @@ async function action(ctx, request) {
   const projectId = requireProjectId(input.projectId);
   const decision = input.decision === 'approve' ? 'approve' : input.decision === 'changes' ? 'changes' : null;
   if (!decision) throw httpError(400, '审核决定无效。');
-  const result = await writeReview(await rootOf(ctx, projectId), projectId, decision, input.note);
+  const result = await writeReview(await rootOf(ctx, projectId, workspaceOf(request)), projectId, decision, input.note);
   return json(result);
 }
 
@@ -145,7 +157,7 @@ async function file(ctx, request) {
   const projectId = requireProjectId(url.searchParams.get('projectId'));
   const relative = url.searchParams.get('path') || '';
   if (!relative) throw httpError(400, '缺少文件路径。');
-  const { dir } = await loadProject(await rootOf(ctx, projectId), projectId);
+  const { dir } = await loadProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
   const { file: resolved, size } = await projectFileStat(dir, relative);
   const extension = path.extname(resolved).toLowerCase();
   let type = mimeFor(resolved);
@@ -183,13 +195,13 @@ async function demo(assetsDir, request) {
 async function remove(ctx, request) {
   const input = await bodyJson(request);
   const projectId = requireProjectId(input.projectId);
-  const projectRoot = await rootOf(ctx, projectId);
+  const projectRoot = await rootOf(ctx, projectId, workspaceOf(request));
   const trashed = await trashProject(projectRoot, projectId, 'project');
   return json({ ok: true, trashed });
 }
 
-async function trashList(ctx) {
-  const roots = await knownRoots(ctx);
+async function trashList(ctx, request) {
+  const roots = await knownRoots(ctx, workspaceOf(request));
   const items = [];
   for (const projectRoot of roots) {
     items.push(...(await listTrash(projectRoot, 'project')));
@@ -225,7 +237,7 @@ export function installRoutes(ctx, options) {
       path: '/api/trpg-studio/info',
       methods: ['GET'],
       requestBody: 'buffered',
-      fetch: () => info(ctx, assetsDir, options.version).catch(failure),
+      fetch: (request) => info(ctx, assetsDir, options.version, request).catch(failure),
     },
     {
       path: '/api/trpg-studio/projects',
@@ -249,7 +261,7 @@ export function installRoutes(ctx, options) {
       path: '/api/trpg-studio/list',
       methods: ['POST'],
       requestBody: 'buffered',
-      fetch: () => list(ctx, assetsDir).catch(failure),
+      fetch: (request) => list(ctx, assetsDir, request).catch(failure),
     },
     {
       path: '/api/trpg-studio/action',
@@ -267,7 +279,7 @@ export function installRoutes(ctx, options) {
       path: '/api/trpg-studio/trash/list',
       methods: ['POST'],
       requestBody: 'buffered',
-      fetch: () => trashList(ctx).catch(failure),
+      fetch: (request) => trashList(ctx, request).catch(failure),
     },
     {
       path: '/api/trpg-studio/trash/restore',
