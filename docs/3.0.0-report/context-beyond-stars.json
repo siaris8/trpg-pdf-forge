@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "root": "D:\\beyond the stars\\trpg-projects\\project-20261118163635-2597",
+  "files": {
+    "task": {
+      "chars": 4165,
+      "exists": true,
+      "estimatedTokens": 1041
+    },
+    "styleMini": {
+      "chars": 0,
+      "exists": false,
+      "estimatedTokens": 0
+    },
+    "batchProtocol": {
+      "chars": 0,
+      "exists": false,
+      "estimatedTokens": 0
+    },
+    "pageSchema": {
+      "chars": 1917,
+      "exists": true,
+      "estimatedTokens": 479
+    },
+    "instructions": {
+      "chars": 12357,
+      "exists": true,
+      "estimatedTokens": 3089
+    },
+    "style": {
+      "chars": 5783,
+      "exists": true,
+      "estimatedTokens": 1446
+    },
+    "workflow": {
+      "chars": 3246,
+      "exists": true,
+      "estimatedTokens": 812
+    },
+    "tableGuide": {
+      "chars": 2890,
+      "exists": true,
+      "estimatedTokens": 722
+    },
+    "proofGuide": {
+      "chars": 1621,
+      "exists": true,
+      "estimatedTokens": 405
+    }
+  },
+  "batches": [
+    {
+      "batch": "b00",
+      "brief": {
+        "chars": 1254,
+        "exists": true,
+        "estimatedTokens": 314
+      },
+      "proofBrief": {
+        "chars": 953,
+        "exists": true,
+        "estimatedTokens": 238
+      },
+      "check": {
+        "chars": 5380,
+        "exists": true,
+        "estimatedTokens": 1345
+      },
+      "checkSummary": {
+        "chars": 0,
+        "exists": false,
+        "estimatedTokens": 0
+      }
+    },
+    {
+      "batch": "b01",
+      "brief": {
+        "chars": 1665,
+        "exists": true,
+        "estimatedTokens": 416
+      },
+      "proofBrief": {
+        "chars": 1099,
+        "exists": true,
+        "estimatedTokens": 275
+      },
+      "check": {
+        "chars": 2570,
+        "exists": true,
+        "estimatedTokens": 642
+      },
+      "checkSummary": {
+        "chars": 0,
+        "exists": false,
+        "estimatedTokens": 0
+      }
+    }
+  ],
+  "note": "estimatedTokens = chars / 4，仅用于趋势，不是实际计费 token。"
+}

@@ -1,0 +1,85 @@
+{
+  "actualCostCny": 0.4264683147,
+  "baseline": {
+    "maxContext": 501376,
+    "readImages": 54,
+    "steps": 344,
+    "note": "older full-book main session, not a strict same-scale baseline",
+    "reportedCostCnyPer10Pages": 2,
+    "toolCalls": 369,
+    "costCnyTotal": 5.6436062926,
+    "pages": 28,
+    "costCnyPer10Pages": 2.0156
+  },
+  "proof": {
+    "maxContext": 97664,
+    "agent": "c15dbd37-0dc3-44d5-a634-a2785a211e66",
+    "outputTokens": 21128,
+    "calls": 45,
+    "steps": 28,
+    "inputTokens": 71113,
+    "images": 0,
+    "cacheReadTokens": 1613440,
+    "costCny": 0.1879088315
+  },
+  "project": "D:\\dsh插件开发\\trpg-projects\\project-20261119100041-d450",
+  "verdict": "PASS: 10-page pilot cost CNY 0.4265 vs old normalized CNY 2.0156/10 pages (~78.8% lower); CHECK/PROOF/title/name pass.",
+  "combined": {
+    "steps": 58,
+    "calls": 87,
+    "images": 0,
+    "maxContext": 97664,
+    "inputTokens": 131571,
+    "outputTokens": 60359,
+    "cacheReadTokens": 2671360
+  },
+  "sourcePages": [
+    1,
+    10
+  ],
+  "pilot": "pilot-beyond-10p",
+  "translation": {
+    "maxContext": 63488,
+    "agent": "4a4d36ef-5b19-4b79-9fc7-82efac97146a",
+    "outputTokens": 32014,
+    "calls": 18,
+    "steps": 15,
+    "inputTokens": 27947,
+    "images": 0,
+    "cacheReadTokens": 572032,
+    "costCny": 0.1674570355
+  },
+  "schemaVersion": 1,
+  "quality": {
+    "nameCheckOk": true,
+    "title": "群星之外",
+    "proofFixes": 6,
+    "warningCount": 7,
+    "titleVerified": true,
+    "checkOk": true,
+    "errorCount": 0,
+    "note": "warnings are CJK-vs-source char-ratio hints, not errors",
+    "titleReview": "群星之外；空间义；非比较级"
+  },
+  "titleReview": {
+    "agent": "961dbcf9-caa1-4295-97d7-930f5b43faae",
+    "steps": 15,
+    "calls": 24,
+    "images": 0,
+    "maxContext": 47232,
+    "inputTokens": 32511,
+    "outputTokens": 7217,
+    "cacheReadTokens": 485888,
+    "costCny": 0.0711024477
+  },
+  "new": {
+    "steps": 58,
+    "calls": 87,
+    "images": 0,
+    "maxContext": 97664,
+    "inputTokens": 131571,
+    "outputTokens": 60359,
+    "cacheReadTokens": 2671360,
+    "actualCostCny": 0.4264683147
+  }
+}

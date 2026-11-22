@@ -1,4 +1,4 @@
-﻿# TRPG 翻译工坊
+# TRPG 翻译工坊
 
 **DeepSeek Harness 插件**：把一份 TRPG 模组 PDF 变成一本可读的中文排版书，另附一个独立的 Excel 人物卡面板。
 
@@ -28,6 +28,7 @@
 
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 - 2.0.1 → 2.2.0 详细报告：[`docs/UPDATE-REPORT-2.2.0.md`](docs/UPDATE-REPORT-2.2.0.md)（预设卡、德语 / 波兰语源、工作区目录修复）
+- 3.0.0 更新报告与 10 页试点数据：[`docs/3.0.0-report/`](docs/3.0.0-report/)
 - 2.3.0 / 3.0.0 / 3.0.1 / 3.0.2 / 3.0.3 / 3.1.0 的改动见更新日志（成本优先批次、书名权威、相对路径报告、按工作区建项目、术语条目统一、排版形状通用化与资产升级）
 
 ## 仓库结构
@@ -35,12 +36,15 @@
 ```
 trpg-pdf-forge/         插件本体（安装这个目录）
   index.js  client.js    Host / Client 入口
-  server/                工坊后端（项目、路由、批次、回收站）
+  server/                工坊后端（项目、路由、批次、回收站、资产升级）
   assets/                排版脚本、模板、演示样张、文档
   test/                  92 项 node:test 测试
 sheet-demo-project/     Excel 车卡示例产出（xlsx + plan + QA + 预览图）
+tools/                  发版与维护脚本（export-test-package.ps1 等）
 docs/                   更新报告
 ```
+
+测试包和历史归档不进 Git，放在仓库同级：`..\releases\`（最新 zip + `.sha256`）、`..\oldversion\`（旧包）、`..\_archive\`（profile / 旧插件快照）。
 
 ## 安装
 
@@ -60,6 +64,18 @@ node --test test/*.test.mjs
 ```
 
 3.1.0 下 92 项全部通过。
+
+## 发版
+
+1. 改 `trpg-pdf-forge/package.json` 的 `version`，同步 `client.js` 的 `FALLBACK_VERSION`、插件 `README.md`、根 `README.md`、`README-FIRST.txt`、`CHANGELOG.md`。
+2. 在仓库根目录运行：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\export-test-package.ps1
+   ```
+   脚本会先跑测试；通过后把 `..\releases\` 里的旧包移入 `..\oldversion\`，再生成 `TRPG-Studio-plugin-test-<日期>-v<版本>.zip` 和 `.sha256`。
+3. 重启 DSH 验证版本号；旧项目打开时 `.trpg` 会自动升级（见上方升级说明）。
+
+`tools\audit-session.mjs` 用于审计会话日志成本；`tools\cleanup-empty-trg-roots.ps1` 用于清理其他工作区里空的 `trpg-projects` / `trpg-sheets`（默认 dry-run，`-Apply` 才删除）。
 
 ## 状态与限制
 
