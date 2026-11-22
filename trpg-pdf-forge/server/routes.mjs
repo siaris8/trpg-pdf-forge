@@ -8,6 +8,7 @@ import {
   resolveProjectsRoot,
 } from './config.mjs';
 import { resolveProjectRoots, samePath } from './roots.mjs';
+import { configureAssets } from './assets.mjs';
 import {
   createProject,
   finalizeProject,
@@ -232,6 +233,7 @@ async function trashPurge(ctx, request) {
  */
 export function installRoutes(ctx, options) {
   const assetsDir = options.assetsDir;
+  configureAssets(assetsDir);
   const handlers = [
     {
       path: '/api/trpg-studio/info',

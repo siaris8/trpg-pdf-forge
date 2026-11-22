@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'trpg-studio';
     const API = '/api/trpg-studio';
     const SHEET_API = '/api/trpg-sheets';
-    const FALLBACK_VERSION = '3.0.3';
+    const FALLBACK_VERSION = '3.1.0';
     const MAX_PDF = 150 * 1024 * 1024;
 
     const zh = {

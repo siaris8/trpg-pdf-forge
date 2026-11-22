@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import formatlib
 from batchlib import compute_progress, load_page_sources, read_json, write_json
 from pageio import load_specs
 from prooflib import proof_status
@@ -67,6 +68,7 @@ def main() -> int:
     sources = load_page_sources(pages_dir)
     builder = load_builder()
     all_specs = load_specs(pages_dir)
+    format_audit = formatlib.audit(all_specs)
     source_map = read_json(root / "work" / "source-map.json", {})
 
     batches = plan.get("batches", [])
@@ -116,6 +118,18 @@ def main() -> int:
         warnings.extend(text_audit["warnings"])
         errors.extend(term_audit["errors"])
         warnings.extend(term_audit["warnings"])
+        batch_files = {spec.get("_file") for spec in specs}
+        batch_format = {
+            "ok": format_audit["ok"],
+            "style": format_audit["style"],
+            "issueCount": len(format_audit["issues"]),
+            "pages": [page for page in format_audit["pages"] if page["file"] in batch_files],
+            "issues": [
+                issue for issue in format_audit["issues"]
+                if batch_files & set(issue.get("pages") or ())
+            ],
+        }
+        warnings.extend(formatlib.warning_text(issue) for issue in batch_format["issues"])
         check = {
             "schemaVersion": 2,
             "ok": not errors and not missing,
@@ -129,6 +143,7 @@ def main() -> int:
             "warnings": warnings[:50],
             "text": text_audit,
             "term": term_audit,
+            "format": batch_format,
             "proof": {
                 "ok": proof["ok"],
                 "stale": proof["stale"],
@@ -153,6 +168,11 @@ def main() -> int:
             "topErrors": errors[:5],
             "topWarnings": warnings[:3],
             "term": summarize_terms(term_audit),
+            "format": {
+                "ok": format_audit["ok"],
+                "style": format_audit["style"],
+                "issueCount": len(format_audit["issues"]),
+            },
             "proof": {
                 "ok": proof["ok"],
                 "stale": proof["stale"],
@@ -171,6 +191,11 @@ def main() -> int:
 
     progress = compute_progress(plan, sources, root)
     write_json(progress_path, progress)
+    write_json(root / "work" / "FORMAT-QA.json", {
+        **format_audit,
+        "schemaVersion": 1,
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+    })
     glossary_path = root / "glossary" / "glossary.csv"
     if glossary_path.exists():
         full_term = audit_terms(root, all_specs, glossary_path, source_map)

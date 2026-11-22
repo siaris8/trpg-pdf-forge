@@ -1,5 +1,5 @@
-TRPG 翻译工坊 · 插件测试包
-版本：3.0.3 / 2026-11-22
+﻿TRPG 翻译工坊 · 插件测试包
+版本：3.1.0 / 2026-11-22
 
 这个包是 DeepSeek Harness 的插件源码目录。
 压缩包内：
@@ -7,10 +7,18 @@ TRPG 翻译工坊 · 插件测试包
 - sheet-demo-project/   Excel 示例（xlsx + plan + QA + preview）
 - README-FIRST.txt      本说明
 
+版本 3.1.0：排版形状通用化 + 项目资产自动升级
+- 新增 assets/formatlib.py：按页 JSON 结构识别「名称：正文」条目，不依赖术语表。
+- batch-check 写 work/FORMAT-QA.json 并给出 format 告警（不阻断批次）。
+- build-book 确定性归一为 term：标题式书里同一页 ≥2 个不同术语式标签（2–6 字、不重复）会统一；全书本来就统一用段首时不强行改写。
+- 注意/提示/说明/译注 等行文引导词不参与识别。
+- 项目 .trpg 带 ASSETS.json（版本 + 哈希）：插件升级后打开项目自动刷新未修改的脚本/模板，保留改过的文件；旧项目一次性迁移并保留 theme.css。
+- 测试 92 项。
+
 版本 3.0.3：术语条目排版统一
 - 新增 term 块（name + text），渲染为 h4 + 正文。
 - build-book 把同一页 ≥2 条「术语：正文」段落自动转成 term；单独一句「注意：…」不动。
-- 识别依据是术语表 category（skill/term/mechanic/stat 等），人名/地名/书名不参与。
+- 识别依据是术语表 category（skill/term/mechanic/stat 等），人名/地名/书名不参与。（3.1.0 起改为纯结构识别，不再依赖术语表）
 - PAGE-SCHEMA.md 增加「排版一致性」，禁止「名称：正文」与 h4 混用。
 - 测试 83 项。
 
@@ -136,7 +144,7 @@ TRPG 翻译工坊 · 插件测试包
 1. 解压整个 zip。
 2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装。
 3. 选择 trpg-pdf-forge 文件夹（不要只选 zip）。
-4. 重启 DSH；标题旁应显示 v3.0.3。
+4. 重启 DSH；标题旁应显示 v3.1.0。
 5. 侧栏两个入口：PDF 翻译、Excel 车卡 · 实验。
 6. 打开工坊应能看到以前工作区里的旧项目（标「其他工作区」）；删除后可在左侧垃圾桶恢复。
 

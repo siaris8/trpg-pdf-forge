@@ -18,6 +18,7 @@
 | `prooflib.py` | PROOF digest/校验库 | — |
 | `pageio.py` | JSON/页 JSON 读取公共层 | — |
 | `reportpath.py` | 报告内路径统一为相对路径（不写本机绝对路径） | — |
+| `formatlib.py` | 条目形状识别/归一（不依赖术语表） | `work/FORMAT-QA.json` |
 | `split-bundle.py` | 整批 bundle 拆成单页 JSON | `work/pages/<batch>-NN.json` |
 | `context-report.py` | 上下文/预算体检 | `work/CONTEXT-BUDGET.json` |
 | `batchlib.py` | 进度计算 | — |

@@ -45,39 +45,6 @@ async function fixture() {
   return dir;
 }
 
-test('term-led paragraphs render as consistent h4 entries', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-build-term-'));
-  try {
-    await fs.mkdir(path.join(dir, 'work', 'pages'), { recursive: true });
-    await fs.mkdir(path.join(dir, 'book'), { recursive: true });
-    await fs.mkdir(path.join(dir, '.trpg'), { recursive: true });
-    await fs.mkdir(path.join(dir, 'glossary'), { recursive: true });
-    await fs.writeFile(path.join(dir, '.trpg', 'theme.css'), 'body{color:#000}\n', 'utf8');
-    await fs.writeFile(
-      path.join(dir, 'glossary', 'glossary.csv'),
-      'source,target,category,notes,locked\nImpersonate,冒充,skill,人际能力,0\nIntimidation,恐吓,skill,人际能力,0\n',
-      'utf8',
-    );
-    await fs.writeFile(path.join(dir, 'work', 'pages', 'p1.json'), JSON.stringify({
-      src: [1],
-      h2: '人际能力：逐项说明',
-      top: [
-        { type: 'p', text: '冒充：假装成另一个人。' },
-        { type: 'p', text: '恐吓：可能是虚张声势。' },
-      ],
-      col1: [{ type: 'p', text: '注意：单独一句不该变成标题。' }],
-    }), 'utf8');
-    await fs.writeFile(path.join(dir, 'work', 'page-index.json'), JSON.stringify({ files: ['p1.json'] }), 'utf8');
-    python([builder, '--root', dir, '--all', '--out', 'book/body.html', '--title', '测试'], dir);
-    const html = await fs.readFile(path.join(dir, 'book', 'body.html'), 'utf8');
-    assert.match(html, /<h4 class="term">冒充<\/h4><p class="term-body">假装成另一个人。<\/p>/);
-    assert.match(html, /<h4 class="term">恐吓<\/h4><p class="term-body">可能是虚张声势。<\/p>/);
-    assert.match(html, /<p>注意：单独一句不该变成标题。<\/p>/);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
-
 test('build-book builds the full body with a TOC and respects page order', async () => {
   const dir = await fixture();
   try {

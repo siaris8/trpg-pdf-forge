@@ -21,6 +21,7 @@ import {
   writeTextAtomic,
 } from './util.mjs';
 import { buildTask, promptsFor } from './prompt.mjs';
+import { ensureProjectAssets, writeManifest } from './assets.mjs';
 
 const DEFAULT_OPTIONS = {
   style: 'paper-archive',
@@ -98,6 +99,7 @@ export async function createProject(root, assetsDir, input = {}) {
     // The project is still usable without the copied helper files; surface the cause.
     throw httpError(500, `无法复制工坊模板：${error.message}`);
   }
+  await writeManifest(dir);
   const project = defaultProject(id, title, input);
   await writeJsonAtomic(path.join(dir, 'project.json'), project);
   if (project.glossary.mode === 'blank') {
@@ -150,6 +152,7 @@ export async function loadProject(root, id) {
   const dir = projectDir(root, id);
   const project = await readJson(path.join(dir, 'project.json'), null);
   if (!project) throw httpError(404, '找不到这个项目。');
+  await ensureProjectAssets(dir);
   return { project, dir };
 }
 

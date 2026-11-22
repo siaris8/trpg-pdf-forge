@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { resolveSheetRoot } from './config.mjs';
 import { resolveSheetRoots, samePath } from './roots.mjs';
+import { configureAssets } from './assets.mjs';
 import {
   createSheetProject,
   finalizeSheetProject,
@@ -206,6 +207,7 @@ async function trashPurge(ctx, request) {
 
 export function installSheetRoutes(ctx, options) {
   const assetsDir = options.assetsDir;
+  configureAssets(assetsDir);
   const handlers = [
     { path: '/api/trpg-sheets/info', methods: ['GET'], requestBody: 'buffered', fetch: (request) => info(ctx, assetsDir, options.version, request).catch(failure) },
     { path: '/api/trpg-sheets/projects', methods: ['POST'], requestBody: 'buffered', fetch: (request) => create(ctx, assetsDir, request).catch(failure) },

@@ -11,7 +11,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import csv
 import html
 import json
 import os
@@ -19,6 +18,7 @@ import re
 import sys
 from pathlib import Path
 
+import formatlib
 from prooflib import proof_status
 from termlib import audit_terms
 from textlib import audit_specs
@@ -37,31 +37,6 @@ try:
 except Exception:
     pass
 PLACEHOLDER = re.compile(r"【|】|TODO|待补")
-
-# A paragraph that opens with a glossary term and a colon is a definition entry
-# ("冒充：假装成另一个人…"). When sibling pages render the same kind of entry as
-# `h4` + body, leaving this one as a plain paragraph makes a single book look
-# like two different books. `term` renders both shapes the same way.
-TERM_LEAD = re.compile(
-    r"^(?P<name>[^\s：:，。；、！？!?「」『』（）()\[\]【】]{1,12})[：:](?P<body>.+)$",
-    re.S,
-)
-TERM_CATEGORIES = {"skill", "term", "mechanic", "stat", "trait", "ability", "item", "spell", "condition"}
-
-
-def load_term_names(path: Path) -> set[str]:
-    """Glossary targets that name a game term rather than a person/place/title."""
-    names: set[str] = set()
-    try:
-        with Path(path).open("r", encoding="utf-8-sig", newline="") as stream:
-            for row in csv.DictReader(stream):
-                category = (row.get("category") or "").strip().lower()
-                target = (row.get("target") or "").strip()
-                if target and category in TERM_CATEGORIES:
-                    names.add(target)
-    except OSError:
-        return names
-    return names
 
 
 def esc(text) -> str:
@@ -82,49 +57,14 @@ def inline(text) -> str:
 
 
 class Renderer:
-    def __init__(self, root: Path, out_dir: Path, terms: set[str] | None = None):
+    def __init__(self, root: Path, out_dir: Path, format_plan: dict | None = None):
         self.root = Path(root)
         self.out_dir = Path(out_dir)
-        self.terms = set(terms or ())
+        self.format_plan = format_plan or {"headingLabels": []}
+        self.converted = 0
 
     def term(self, name: str, body: str) -> str:
         return f'<h4 class="term">{inline(name)}</h4><p class="term-body">{inline(body)}</p>'
-
-    def term_fields(self, block: dict) -> tuple[str, str] | None:
-        """Split `p` text shaped like `术语：正文` into (term, body)."""
-        if block.get("type") != "p" or not self.terms:
-            return None
-        text = str(block.get("text") or "").strip()
-        text = re.sub(r"^\*\*(.+?)\*\*\s*[：:]", r"\1：", text)
-        match = TERM_LEAD.match(text)
-        if not match:
-            return None
-        name = match.group("name").strip()
-        body = match.group("body").strip()
-        if not body or name not in self.terms:
-            return None
-        return name, body
-
-    def normalize_terms(self, spec: dict) -> dict:
-        """Render a page's definition entries as the same h4 + body shape.
-
-        Only pages with two or more term-led paragraphs are converted, so a lone
-        "注意：…" sentence in running prose is left alone.
-        """
-        if not self.terms:
-            return spec
-        keys = ("top", "col1", "col2", "bottom")
-        lists = [list(spec.get(key) or []) for key in keys]
-        count = sum(1 for items in lists for item in items if self.term_fields(item))
-        if count < 2:
-            return spec
-        for items in lists:
-            for index, item in enumerate(items):
-                fields = self.term_fields(item)
-                if fields:
-                    items[index] = {"type": "term", "name": fields[0], "text": fields[1]}
-        return {**spec, **dict(zip(keys, lists))}
-
 
     def rel(self, src: str) -> str:
         if not src:
@@ -323,7 +263,8 @@ class Renderer:
         raise ValueError(f"unknown block type: {kind}")
 
     def page(self, spec: dict) -> str:
-        spec = self.normalize_terms(spec)
+        spec, converted = formatlib.normalize(spec, self.format_plan)
+        self.converted += converted
         cls = "page" + (" dense" if spec.get("dense") else "")
         out = [f'<section class="{cls}">']
         opener = spec.get("opener")
@@ -529,6 +470,9 @@ def main() -> int:
         print(f"找不到页 JSON：{pages_dir}", file=sys.stderr)
         return 2
 
+    # Book-wide, so a batch fragment and the full book normalize the same way.
+    format_plan = formatlib.audit(specs)
+
     errors: list[str] = []
     warnings: list[str] = []
     project_meta = json.loads((root / "project.json").read_text(encoding="utf-8-sig")) if (root / "project.json").exists() else {}
@@ -590,16 +534,22 @@ def main() -> int:
         print(f"校验失败：{len(errors)} 个错误", file=sys.stderr)
         return 1
     if args.check:
-        print(f"OK：{len(specs)} 页，{len(warnings)} 个警告")
+        for issue in format_plan["issues"]:
+            print(f"WARN {formatlib.warning_text(issue)}", file=sys.stderr)
+        print(f"OK：{len(specs)} 页，{len(warnings)} 个警告，{len(format_plan['issues'])} 个排版形状提示")
         return 0
 
     out = args.out or (root / "book" / "batches" / f"{args.batch}.html" if args.batch else root / "book" / "body.html")
     out = out if out.is_absolute() else root / out
     out.parent.mkdir(parents=True, exist_ok=True)
-    renderer = Renderer(root, out.parent, terms=load_term_names(root / args.glossary) if args.glossary else set())
+    renderer = Renderer(root, out.parent, format_plan)
     html_text = build(specs, renderer, args.title, root, include_toc=not args.batch)
     out.write_text(html_text, encoding="utf-8")
     print(f"OK：{len(specs)} 页 → {out}")
+    if renderer.converted:
+        print(f"排版形状：统一 {renderer.converted} 处段首条目为 term（标题 + 正文）")
+    for issue in format_plan["issues"]:
+        print(f"WARN {formatlib.warning_text(issue)}", file=sys.stderr)
     if warnings:
         for warning in warnings[:10]:
             print(f"WARN {warning}", file=sys.stderr)

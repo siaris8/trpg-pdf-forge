@@ -17,6 +17,7 @@ import {
 } from './util.mjs';
 import { buildSheetTask } from './sheet-prompt.mjs';
 import { resolveSheetRoot } from './config.mjs';
+import { ensureProjectAssets, writeManifest } from './assets.mjs';
 
 const ALLOWED_SOURCE = /\.(pdf|docx|md|txt|csv|xlsx)$/i;
 const MAX_SOURCE_BYTES = 50 * 1024 * 1024;
@@ -149,6 +150,7 @@ export async function createSheetProject(root, assetsDir, input = {}) {
     force: true,
     filter: (source) => !source.split(path.sep).includes('demo'),
   });
+  await writeManifest(dir);
   const project = {
     version: 2,
     id,
@@ -188,6 +190,7 @@ export async function loadSheetProject(root, id) {
   const safe = safeProjectId(id);
   if (!safe.startsWith('sheet-')) throw httpError(400, '项目 ID 无效。');
   const dir = safeJoin(root, safe);
+  await ensureProjectAssets(dir);
   const state = await inspect(dir);
   return { ...state, dir };
 }

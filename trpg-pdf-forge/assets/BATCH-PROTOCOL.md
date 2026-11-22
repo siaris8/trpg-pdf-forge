@@ -11,6 +11,7 @@
    ```powershell
    node .trpg/run-python.mjs .trpg/split-bundle.py --bundle work/bundles/<id>.json --batch <id>
    ```
+   条目（能力、规则、术语）用 `term` 块（`name` + `text`），不要写 `名称：正文` 段落。
 4. 校对：新 subagent 只读 `PROOF-BRIEF.md`、源文本、页 JSON、glossary；不要读 build-book/proof.py/TASK/完整规则。只修明显错漏，写 PROOF.json。
 5. 运行 `proof.py verify`、`build-book.py --batch`、`batch-check.py --batch`。
 6. 只读 `CHECK-SUMMARY.json`；失败才读完整 `CHECK.json` 的相关段。
