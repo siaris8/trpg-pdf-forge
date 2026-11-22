@@ -2,7 +2,7 @@
 
 **DeepSeek Harness 插件**：把一份 TRPG 模组 PDF 变成一本可读的中文排版书，另附一个独立的 Excel 人物卡面板。
 
-当前版本 **3.0.2**（插件页标题旁会显示版本号） · 开发者：希亚蕾丝
+当前版本 **3.0.3**（插件页标题旁会显示版本号） · 开发者：希亚蕾丝
 
 ![Excel 车卡示例](sheet-demo-project/sheet-demo-preview.png)
 
@@ -28,7 +28,7 @@
 
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 - 2.0.1 → 2.2.0 详细报告：[`docs/UPDATE-REPORT-2.2.0.md`](docs/UPDATE-REPORT-2.2.0.md)（预设卡、德语 / 波兰语源、工作区目录修复）
-- 2.3.0 / 3.0.0 / 3.0.1 / 3.0.2 的改动见更新日志（成本优先批次、书名权威、相对路径报告、按工作区建项目）
+- 2.3.0 / 3.0.0 / 3.0.1 / 3.0.2 / 3.0.3 的改动见更新日志（成本优先批次、书名权威、相对路径报告、按工作区建项目、术语条目统一）
 
 ## 仓库结构
 
@@ -37,7 +37,7 @@ trpg-pdf-forge/         插件本体（安装这个目录）
   index.js  client.js    Host / Client 入口
   server/                工坊后端（项目、路由、批次、回收站）
   assets/                排版脚本、模板、演示样张、文档
-  test/                  82 项 node:test 测试
+  test/                  83 项 node:test 测试
 sheet-demo-project/     Excel 车卡示例产出（xlsx + plan + QA + 预览图）
 docs/                   更新报告
 ```
@@ -50,7 +50,7 @@ docs/                   更新报告
 
 运行环境：DSH 桌面版（Windows）。PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `assets/run-python.mjs` 自动寻找 DSH 自带运行时，无需另装 Python。
 
-> 升级到 3.0.2：`client.js` 与 `server/*.mjs` 都有改动，**必须完整重启 DSH**，只刷新页面不会加载新代码。
+> 升级到 3.0.3：`client.js` 与 `server/*.mjs` 都有改动，**必须完整重启 DSH**，只刷新页面不会加载新代码。
 
 ## 开发与测试
 
@@ -59,7 +59,7 @@ cd trpg-pdf-forge
 node --test test/*.test.mjs
 ```
 
-3.0.2 下 82 项全部通过。
+3.0.3 下 83 项全部通过。
 
 ## 状态与限制
 

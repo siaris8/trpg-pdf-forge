@@ -1,9 +1,11 @@
 # TRPG 翻译工坊
 
-当前版本：**3.0.2**（插件页标题旁会显示版本号）
+当前版本：**3.0.3**（插件页标题旁会显示版本号）
 
 开发者：**希亚蕾丝**
 
+> 3.0.3：**术语条目排版统一**——新增 `term` 块（h4 + 正文）；`build-book` 自动把同一页里多条「术语：正文」段落转成标题式条目，避免同一章里能力名一会儿是标题、一会儿挤在段首。
+>
 > 3.0.2：**新建项目落在当前会话的工作区**——UI 把当前会话的 `cwd` 随请求发给 Host，项目根为 `<工作区>/trpg-projects`（车卡 `<工作区>/trpg-sheets`），不再跟着「最近创建的会话」的工作区跑。
 >
 > 3.0.1：**去掉机器路径与旧项目残留 + 测试包归档**——所有报告类 JSON（`*-qa.json`、`IMAGE-CHECK.json`、`manifest.json`、`BOOKMARKS.json`、`LAYOUT.json`）只记录相对路径，不再写入本机绝对路径（新增 `assets/reportpath.py`）；清理示例产物、文档与测试里的旧工作区/旧项目名；测试包每次按版本新生成，旧包自动归档到 `oldversion/`。
@@ -64,7 +66,7 @@
 1. 解压插件测试包，得到 `trpg-pdf-forge/` 文件夹。**不要只把 zip 文件选进插件管理器。**
 2. 打开 DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选择 `trpg-pdf-forge/`。
 3. 重启 DSH；左侧栏应出现「翻译工坊」。
-4. 打开工坊，标题旁应显示 `v3.0.2`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
+4. 打开工坊，标题旁应显示 `v3.0.3`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
 
 测试设备需要 DSH 桌面版；PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `run-python.mjs` 自动寻找 DSH 自带运行时。不要手动改 profile 的 `package.json`，也不要在 profile 里跑 `pnpm install`。
 
