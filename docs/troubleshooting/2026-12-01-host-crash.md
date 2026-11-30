@@ -53,8 +53,10 @@ Node 的 webstreams 适配器把 `AbortError` **当作同步异常抛出**，绕
 ### 降低复发（按成本从低到高）
 
 1. **升级桌面端**：nightly feed 已有 `0.2.2-rc.5`（当前是 rc.1），新版本可能已带 Node 侧修复。
-2. **减少后台请求**：在 `cordis.patch.yml` 给 `llm-deepseek-api-key` 设 `modelsMaxAgeMs: 0`，
-   只在启动时拉一次模型目录，不再每 10 分钟后台刷新（或改成一个很大的值）。
+2. **减少后台请求**：在 `cordis.patch.yml` 给 `llm-deepseek-api-key` 设 `modelsMaxAgeMs: 86400000`（一天），
+   把 `/models` 刷新从 10 分钟一次降到一天一次。**不要写 0**：`0` 只关闭定时器，
+   `view()` 里的 `now - settledAt >= maxAgeMs` 会让每次访问都触发一次刷新，反而更频繁。
+   本机已在 `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` 应用该值，重启 DSH 后生效。
 3. **临时停用 `dsh-cost-meter`** 观察一两天：它的 OpenRouter 价格请求会主动 abort，是同类崩溃的高发点。
 4. 安装/更新插件时，避免同时频繁打开模型选择器、统计页等会触发模型目录读取的界面。
 
