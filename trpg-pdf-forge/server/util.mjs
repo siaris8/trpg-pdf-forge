@@ -131,7 +131,12 @@ export function isPdfName(name) {
 
 export function displayName(name, fallback = 'file') {
   const base = path.basename(String(name || fallback)).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim();
-  return base.slice(0, 120) || fallback;
+  if (!base) return fallback;
+  if (base.length <= 120) return base;
+  // Keep the extension when clamping: a long upload name must still end in .pdf
+  // (or .csv/.png), otherwise the kind check rejects a file that is perfectly fine.
+  const ext = path.extname(base).slice(0, 20);
+  return `${base.slice(0, Math.max(1, 120 - ext.length))}${ext}`;
 }
 
 export function uniqueName(name, used) {

@@ -419,15 +419,29 @@ async function writeStreamToTemp(stream, temp, limit) {
   const hash = createHash('sha256');
   let total = 0;
   let head = Buffer.alloc(0);
+  let failure = null;
   try {
+    // Never abandon the stream early: the Host answers a streaming request by
+    // destroying an unread body, and Node 24 turns that into an uncatchable
+    // AbortError that exits the whole process. On overflow or a write error we
+    // stop storing bytes but keep consuming to the end, then throw.
     for await (const chunk of stream) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       total += buffer.byteLength;
-      if (total > limit) throw httpError(413, '文件超过工坊大小限制。');
+      if (failure) continue;
+      if (total > limit) {
+        failure = httpError(413, '文件超过工坊大小限制。');
+        continue;
+      }
       hash.update(buffer);
       if (head.length < 16) head = Buffer.concat([head, buffer.subarray(0, 16 - head.length)]);
-      await handle.write(buffer);
+      try {
+        await handle.write(buffer);
+      } catch (error) {
+        failure = error;
+      }
     }
+    if (failure) throw failure;
     await handle.sync();
   } finally {
     await handle.close();
@@ -442,12 +456,18 @@ function imageMagic(buffer) {
   return null;
 }
 
-export async function saveUpload(root, id, kind, rawName, stream, limit) {
-  const { project, dir } = await loadProject(root, id);
+/** Validate an upload's stored display name for its kind, and return it. */
+export function assertUploadName(kind, rawName) {
   const name = displayName(rawName, kind === 'source' ? 'source.pdf' : 'upload.bin');
   if (kind === 'source' && !isPdfName(name)) throw httpError(415, '源文件必须是 PDF。');
   if (kind === 'glossary' && !isAllowedGlossaryName(name)) throw httpError(415, '术语表支持 CSV、TSV、TXT、MD、JSON、XLSX、XLS。');
   if (kind === 'asset' && !isImageName(name)) throw httpError(415, '补充图片只支持 PNG、JPEG、WebP。');
+  return name;
+}
+
+export async function saveUpload(root, id, kind, rawName, stream, limit) {
+  const { project, dir } = await loadProject(root, id);
+  const name = assertUploadName(kind, rawName);
   const temp = path.join(dir, '.upload', `${randomUUID()}.part`);
   let result;
   try {

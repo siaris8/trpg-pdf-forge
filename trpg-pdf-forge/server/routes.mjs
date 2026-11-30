@@ -10,6 +10,7 @@ import {
 import { resolveProjectRoots, samePath } from './roots.mjs';
 import { configureAssets } from './assets.mjs';
 import {
+  assertUploadName,
   createProject,
   finalizeProject,
   findProjectRoot,
@@ -117,17 +118,39 @@ async function create(ctx, assetsDir, request) {
   return json({ ok: true, project });
 }
 
+/** Consume the rest of a streaming request body before replying.
+ * The Host destroys a streaming request whose handler left bytes unread, and
+ * Node 24 then throws an uncatchable AbortError from its web-stream adapter,
+ * which exits the whole Host. Draining to EOF keeps the connection clean; the
+ * alternative is a crashed app on any rejected upload. */
+async function drainBody(request) {
+  const body = request.body;
+  if (!body || body.locked) return;
+  try {
+    for await (const _chunk of body) { /* discard */ }
+  } catch {
+    // The peer went away; there is nothing left to drain.
+  }
+}
+
 async function upload(ctx, request) {
-  if (!request.body) throw httpError(400, '没有收到文件内容。');
-  const url = new URL(request.url);
-  const projectId = requireProjectId(url.searchParams.get('projectId'));
-  const kind = url.searchParams.get('kind');
-  if (!['source', 'glossary', 'asset'].includes(kind)) throw httpError(400, '上传类型无效。');
-  const name = url.searchParams.get('name') || '';
-  const limit = kind === 'source' ? MAX_PDF_BYTES : kind === 'glossary' ? MAX_GLOSSARY_BYTES : MAX_ASSET_BYTES;
-  const found = await rootOf(ctx, projectId, workspaceOf(request));
-  const file = await saveUpload(found, projectId, kind, name, Readable.fromWeb(request.body), limit);
-  return json(file);
+  try {
+    if (!request.body) throw httpError(400, '没有收到文件内容。');
+    const url = new URL(request.url);
+    const projectId = requireProjectId(url.searchParams.get('projectId'));
+    const kind = url.searchParams.get('kind');
+    if (!['source', 'glossary', 'asset'].includes(kind)) throw httpError(400, '上传类型无效。');
+    const name = url.searchParams.get('name') || '';
+    // Validate before the body is touched: a rejection must still be able to drain it.
+    assertUploadName(kind, name);
+    const limit = kind === 'source' ? MAX_PDF_BYTES : kind === 'glossary' ? MAX_GLOSSARY_BYTES : MAX_ASSET_BYTES;
+    const found = await rootOf(ctx, projectId, workspaceOf(request));
+    const file = await saveUpload(found, projectId, kind, name, Readable.fromWeb(request.body), limit);
+    return json(file);
+  } catch (error) {
+    await drainBody(request);
+    throw error;
+  }
 }
 
 async function finalize(ctx, request) {

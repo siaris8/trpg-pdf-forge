@@ -250,6 +250,54 @@ test('status is derived from files, review, and QA', async () => {
   assert.equal(statusOf({ review: { decision: 'approve' } }, { ...done, bookmarksReport: false }), 'warning');
 });
 
+test('clamps a long upload name without dropping its extension', async () => {
+  const { root, assets } = await fixture();
+  try {
+    const project = await createProject(root, assets, { title: '长文件名', glossaryMode: 'blank' });
+    const name = `${'Batman - Gotham City Chronicles RPG - Quickstart (z-library.sk) '.repeat(3)}-3.pdf`;
+    assert.ok(name.length > 120);
+    const result = await saveUpload(
+      root, project.id, 'source', name,
+      Readable.from([Buffer.from('%PDF-1.7\n%%EOF\n')]), 10 * 1024 * 1024,
+    );
+    assert.ok(result.name.length <= 120);
+    assert.ok(result.name.endsWith('.pdf'), `stored name kept no extension: ${result.name}`);
+    assert.ok(await exists(path.join(root, project.id, 'source', 'source.pdf')));
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(assets, { recursive: true, force: true });
+  }
+});
+
+test('an oversized upload is consumed to the end before it fails', async () => {
+  const { root, assets } = await fixture();
+  try {
+    const project = await createProject(root, assets, { title: '超限', glossaryMode: 'blank' });
+    let produced = 0;
+    let ended = false;
+    const stream = new Readable({
+      read() {
+        if (produced >= 3) {
+          this.push(null);
+          return;
+        }
+        produced += 1;
+        this.push(Buffer.alloc(10, 0x41));
+      },
+    });
+    stream.on('end', () => { ended = true; });
+    await assert.rejects(
+      () => saveUpload(root, project.id, 'source', 'big.pdf', stream, 15),
+      (error) => error.status === 413,
+    );
+    assert.equal(produced, 3, 'the rest of the stream was never read');
+    assert.equal(ended, true, 'the stream was abandoned before EOF');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(assets, { recursive: true, force: true });
+  }
+});
+
 
 
 
