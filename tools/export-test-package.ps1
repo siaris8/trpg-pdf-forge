@@ -11,6 +11,7 @@
     3. 默认先跑 node --test；不通过就不打包。
     4. 把 releases\ 里旧的 zip / .sha256 移入 oldversion\，保证每次更新都产出新包。
     5. 按原始测试包的目录结构打包，并生成 .sha256 校验文件。
+    6. 用 npm pack 生成可直接安装的 tarball（local-mystery-atelier-ui-<版本>.tgz）及其 .sha256。
 
 .PARAMETER WorkspaceRoot
     仓库根目录（含 trpg-pdf-forge、sheet-demo-project、README-FIRST.txt）。默认是本脚本所在目录的上级。
@@ -67,6 +68,15 @@ function Clear-Transient {
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 }
 
+function Clear-PackageNoise {
+    param([string]$Root)
+    # 测试或本机试跑可能在插件目录里留下 trpg-projects / trpg-sheets；它们不是插件内容。
+    foreach ($name in @('trpg-projects', 'trpg-sheets', 'node_modules')) {
+        $path = Join-Path $Root $name
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+    }
+}
+
 if (-not $WorkspaceRoot) { $WorkspaceRoot = Split-Path -Path $PSScriptRoot -Parent }
 $workspace = [System.IO.Path]::GetFullPath($WorkspaceRoot).TrimEnd('\')
 $repoParent = Split-Path -Path $workspace -Parent
@@ -93,9 +103,10 @@ Write-Step '清理临时产物'
 Clear-Transient -Root $plugin
 Write-Ok '__pycache__ / .log / .DS_Store 已清理'
 
+$node = Resolve-Node -Explicit $NodeExe
+
 if (-not $SkipTests) {
     Write-Step '运行测试'
-    $node = Resolve-Node -Explicit $NodeExe
     Push-Location -LiteralPath $plugin
     try {
         $output = & $node --test 'test/*.test.mjs' 2>&1
@@ -115,7 +126,7 @@ Write-Step '归档旧压缩包'
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 New-Item -ItemType Directory -Force -Path $ArchiveDir | Out-Null
 $previous = @(Get-ChildItem -LiteralPath $OutputDir -File -Force -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -like '*.zip' -or $_.Name -like '*.zip.sha256' })
+    Where-Object { $_.Name -like '*.zip' -or $_.Name -like '*.zip.sha256' -or $_.Name -like '*.tgz' -or $_.Name -like '*.tgz.sha256' })
 foreach ($file in $previous) {
     Move-Item -LiteralPath $file.FullName -Destination (Join-Path $ArchiveDir $file.Name) -Force
     Write-Info "归档：$($file.Name)"
@@ -136,6 +147,7 @@ try {
     Copy-Item -LiteralPath $plugin -Destination (Join-Path $stage 'trpg-pdf-forge') -Recurse -Force
     Copy-Item -LiteralPath $sheetDemo -Destination (Join-Path $stage 'sheet-demo-project') -Recurse -Force
     Copy-Item -LiteralPath $readmeFirst -Destination $stage -Force
+    Clear-PackageNoise -Root (Join-Path $stage 'trpg-pdf-forge')
     Clear-Transient -Root $stage
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal -Force
 } finally {
@@ -151,10 +163,41 @@ $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
 $entryCount = $zip.Entries.Count
 $zip.Dispose()
 
+Write-Step '打包可安装 bundle'
+# 测试包是给人解压/分发的；要让 DSH 直接安装，必须是 npm pack 出来的 tarball
+# （package/ 根下带 package.json，含 dsh.bundle.patch）。
+$npm = Join-Path (Split-Path -Path $node -Parent) 'npm.cmd'
+if (-not (Test-Path -LiteralPath $npm)) {
+    $found = Get-Command npm.cmd -ErrorAction SilentlyContinue
+    if (-not $found) { throw '找不到 npm.cmd，无法生成可安装 bundle。' }
+    $npm = $found.Source
+}
+Push-Location -LiteralPath $plugin
+try {
+    $packed = @(& $npm pack --pack-destination $OutputDir --silent 2>&1)
+    $packCode = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($packCode -ne 0) {
+    $packed | Select-Object -Last 20 | Out-Host
+    throw "npm pack 失败（exit $packCode），未生成可安装 bundle。"
+}
+$tgzName = @($packed | Where-Object { $_ -match '\.tgz$' })[-1]
+if (-not $tgzName) { throw 'npm pack 未报告 .tgz 文件名。' }
+$tgzName = ([string]$tgzName).Trim()
+$tgzPath = Join-Path $OutputDir $tgzName
+$tgzHash = (Get-FileHash -LiteralPath $tgzPath -Algorithm SHA256).Hash
+$tgzHashFile = "$tgzPath.sha256"
+Set-Content -LiteralPath $tgzHashFile -Value ("{0}  {1}" -f $tgzHash, $tgzName) -Encoding ascii
+
 $sizeMB = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 2)
+$tgzSizeMB = [math]::Round((Get-Item -LiteralPath $tgzPath).Length / 1MB, 2)
 Write-Step '完成'
 Write-Ok "测试包：$zipPath"
 Write-Info "条目 $entryCount 个，$sizeMB MB"
 Write-Info "SHA-256：$hash"
 Write-Info "校验文件：$hashFile"
+Write-Info "可安装 bundle：$tgzPath"
+Write-Info "$tgzSizeMB MB，SHA-256：$tgzHash"
 Write-Info "旧包归档：$ArchiveDir"

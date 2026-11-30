@@ -41,15 +41,16 @@ trpg-pdf-forge/         插件本体（安装这个目录）
   test/                  92 项 node:test 测试
 sheet-demo-project/     Excel 车卡示例产出（xlsx + plan + QA + 预览图）
 tools/                  发版与维护脚本（export-test-package.ps1 等）
-docs/                   更新报告
+docs/                   更新报告、故障诊断
 ```
 
-测试包和历史归档不进 Git，放在仓库同级：`..\releases\`（最新 zip + `.sha256`）、`..\oldversion\`（旧包）、`..\_archive\`（profile / 旧插件快照）。
+测试包和历史归档不进 Git，放在仓库同级：`..\releases\`（最新 zip / tgz + `.sha256`）、`..\oldversion\`（旧包）、`..\_archive\`（profile / 旧插件快照）。
 
 ## 安装
 
 1. `git clone` 或下载本仓库（不要只下载 zip 里的单个文件）。
-2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选中 **`trpg-pdf-forge/`** 文件夹。
+2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选中 **`trpg-pdf-forge/`** 文件夹；
+   或者安装 `releases\local-mystery-atelier-ui-<版本>.tgz`。
 3. 重启 DSH，侧栏出现「翻译工坊」与「Excel 车卡 · 实验」。
 
 运行环境：DSH 桌面版（Windows）。PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `assets/run-python.mjs` 自动寻找 DSH 自带运行时，无需另装 Python。
@@ -72,10 +73,15 @@ node --test test/*.test.mjs
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\export-test-package.ps1
    ```
-   脚本会先跑测试；通过后把 `..\releases\` 里的旧包移入 `..\oldversion\`，再生成 `TRPG-Studio-plugin-test-<日期>-v<版本>.zip` 和 `.sha256`。
+   脚本会先跑测试；通过后把 `..\releases\` 里的旧包移入 `..\oldversion\`，再生成两个产物：
+   - `TRPG-Studio-plugin-test-<日期>-v<版本>.zip`：人工分发的测试包（插件 + 车卡示例）
+   - `local-mystery-atelier-ui-<版本>.tgz`：`npm pack` 出来的可安装 bundle，DSH 插件页可直接选它
+   两个文件都带 `.sha256`。
 3. 重启 DSH 验证版本号；旧项目打开时 `.trpg` 会自动升级（见上方升级说明）。
 
 `tools\audit-session.mjs` 用于审计会话日志成本；`tools\cleanup-empty-trg-roots.ps1` 用于清理其他工作区里空的 `trpg-projects` / `trpg-sheets`（默认 dry-run，`-Apply` 才删除）。
+
+桌面端宿主崩溃（`AbortError` / `ERR_STREAM_PREMATURE_CLOSE`）不是插件问题，诊断与处置见 [`docs/troubleshooting/2026-12-01-host-crash.md`](docs/troubleshooting/2026-12-01-host-crash.md)。
 
 ## 状态与限制
 

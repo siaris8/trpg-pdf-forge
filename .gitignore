@@ -9,6 +9,10 @@ __pycache__/
 work/
 out/
 
+# 试跑/手动脚本可能在插件目录留下的项目根
+trpg-projects/
+trpg-sheets/
+
 # 系统文件
 .DS_Store
 Thumbs.db

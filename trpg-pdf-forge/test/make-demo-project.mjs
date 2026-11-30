@@ -7,6 +7,10 @@ import {
   saveUpload,
 } from '../server/store.mjs';
 
+// 这是手动运行的辅助脚本，不是测试：`node --test` 无参数时会把它当成
+// 测试文件执行，从而在插件目录里生成 trpg-projects。检测到测试运行时直接退出。
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
 // 项目根：第一个参数 > TRPG_STUDIO_ROOT > 当前目录下的 trpg-projects。
 // 不再写死某台机器的绝对路径，换工作区/换机器都能跑。
 const root = path.resolve(
