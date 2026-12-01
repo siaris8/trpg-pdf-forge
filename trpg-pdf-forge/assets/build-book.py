@@ -135,13 +135,13 @@ class Renderer:
         out.append("</div>")
         meta = block.get("meta") or []
         if meta:
-            spans = []
+            rows = []
             for key, value in meta:
                 if value:
-                    spans.append(f"<span><b>{inline(key)}</b> {inline(value)}</span>")
+                    rows.append(f"<dt>{inline(key)}</dt><dd>{inline(value)}</dd>")
                 else:
-                    spans.append(f'<span><b>{inline(key)}</b> <span class="fill"></span></span>')
-            out.append('<div class="character-meta">' + "".join(spans) + "</div>")
+                    rows.append(f'<dt>{inline(key)}</dt><dd><span class="fill"></span></dd>')
+            out.append('<dl class="character-meta">' + "".join(rows) + "</dl>")
         out.append("</div>")
 
         def section(item: dict) -> str:
@@ -343,6 +343,49 @@ def load_specs(pages_dir: Path, toc_after: int = 2) -> list[dict]:
     return content[:insert_at] + tocs + content[insert_at:]
 
 
+def load_image_manifest(root: Path) -> list[dict]:
+    path = root / "work" / "images" / "manifest.json"
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception:  # noqa: BLE001
+        return []
+    return data.get("images") or []
+
+
+def portrait_hints(root: Path, spec: dict) -> list[str]:
+    """Warn when a character sheet's page has a source portrait but the block omits it."""
+    blocks = list(spec.get("top") or []) + list(spec.get("col1") or []) + list(spec.get("col2") or []) + list(spec.get("bottom") or [])
+    sheets = [block for block in blocks if isinstance(block, dict) and block.get("type") == "sheet"]
+    if not sheets:
+        return []
+    missing = [block for block in sheets if not block.get("portrait")]
+    if not missing:
+        return []
+    pages = set(spec.get("src") or [])
+    candidates = []
+    for image in load_image_manifest(root):
+        if not set(image.get("pages") or []) & pages:
+            continue
+        if image.get("use") in ("skip", "unusable"):
+            continue
+        width, height = image.get("width") or 0, image.get("height") or 0
+        if image.get("kind") == "small" and height > width:
+            candidates.append(image)
+    if not candidates:
+        return []
+    hints = []
+    name = spec.get("_file", "?")
+    for block in missing:
+        title = block.get("name") or block.get("id") or "信息卡"
+        extra = f"（本页候选 {len(candidates)} 张，见 manifest）" if len(candidates) > 1 else ""
+        hints.append(
+            f"{name}: 信息卡「{title}」没有 portrait；本页人像候选 {candidates[0]['file']}{extra}，源卡有人像时应写 portrait"
+        )
+    return hints
+
+
 def validate_spec(spec: dict) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -487,6 +530,7 @@ def main() -> int:
         spec_errors, spec_warnings = validate_spec(spec)
         errors.extend(spec_errors)
         warnings.extend(spec_warnings)
+        warnings.extend(portrait_hints(root, spec))
 
     if args.batch:
         plan = json.loads((root / args.plan).read_text(encoding="utf-8"))
@@ -534,6 +578,8 @@ def main() -> int:
         print(f"校验失败：{len(errors)} 个错误", file=sys.stderr)
         return 1
     if args.check:
+        for warning in warnings:
+            print(f"WARN {warning}", file=sys.stderr)
         for issue in format_plan["issues"]:
             print(f"WARN {formatlib.warning_text(issue)}", file=sys.stderr)
         print(f"OK：{len(specs)} 页，{len(warnings)} 个警告，{len(format_plan['issues'])} 个排版形状提示")

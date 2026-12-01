@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -67,6 +67,53 @@ test('build-book --batch only emits that batch', async () => {
     assert.equal((html.match(/<section class="page/g) || []).length, 2);
     assert.match(html, /正文一/);
     assert.ok(!html.includes('正文三'));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('build-book renders a character sheet with a portrait and a two-column meta grid', async () => {
+  const dir = await fixture();
+  try {
+    await fs.mkdir(path.join(dir, 'work', 'images'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'work', 'images', 'p005-abcd.jpeg'), 'not-a-real-image', 'utf8');
+    await fs.writeFile(path.join(dir, 'work', 'pages', 'a5.json'), JSON.stringify({
+      src: [5], kind: 'card', h2: '凯特·凯恩',
+      top: [{
+        type: 'sheet', name: '凯特·凯恩', role: '职阶：犯罪斗士',
+        portrait: 'work/images/p005-abcd.jpeg',
+        meta: [['真实身份', '蝙蝠女侠'], ['经验', '12']],
+        left: [], right: [], bottom: [],
+      }],
+    }), 'utf8');
+    python([builder, '--root', dir, '--all', '--out', 'book/body.html', '--title', '测试书'], dir);
+    const html = await fs.readFile(path.join(dir, 'book', 'body.html'), 'utf8');
+    assert.match(html, /<dl class="character-meta">/);
+    assert.match(html, /<dt>真实身份<\/dt><dd>蝙蝠女侠<\/dd>/);
+    assert.match(html, /class="portrait"/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('build-book warns when a sheet page has a portrait but the block omits it', async () => {
+  const dir = await fixture();
+  try {
+    await fs.mkdir(path.join(dir, 'work', 'images'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'work', 'images', 'p006-abcd.jpeg'), 'not-a-real-image', 'utf8');
+    await fs.writeFile(path.join(dir, 'work', 'images', 'manifest.json'), JSON.stringify({
+      images: [{ file: 'work/images/p006-abcd.jpeg', pages: [6], width: 262, height: 337, kind: 'small', use: 'review' }],
+    }), 'utf8');
+    await fs.writeFile(path.join(dir, 'work', 'pages', 'a6.json'), JSON.stringify({
+      src: [6], kind: 'card', h2: '蕾妮·蒙托亚',
+      top: [{ type: 'sheet', name: '蕾妮·蒙托亚', role: '职阶：警探', meta: [['真实身份', '—']], left: [], right: [], bottom: [] }],
+    }), 'utf8');
+    const result = spawnSync(process.execPath, [runner, builder, '--root', dir, '--check'], {
+      cwd: dir, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /没有 portrait/);
+    assert.match(result.stderr, /p006-abcd\.jpeg/);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

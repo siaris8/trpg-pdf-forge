@@ -253,6 +253,8 @@
 - 原卡空白字段保持空白；手写/模糊字段标 `[待校对]`，不得补写。
 - 写入 `work/table-plan.json`，记录 `as-table` / `abstract+original` / `prose` 及原因。
 
+角色卡本身用 `sheet` 块（见 `.trpg/PAGE-SCHEMA.md`）：`meta` 写标签/值对（渲染为两列），源卡有人像时 `portrait` 必须指向该页 `work/images/` 里的人像；不要把「标签：值」拼成一句话，也不要省掉人像。
+
 导出前运行：
 
 ```powershell
@@ -278,6 +280,7 @@ node .trpg/run-python.mjs .trpg/check-card-plan.py work/table-plan.json --out ou
 ### 9.2 嵌入原则
 
 - `hero` / `scene` 优先嵌入；`icon` 不要求逐张嵌入，可改成 CSS、内联 SVG 或纯文字。
+- **角色卡的人像必须进 `sheet.portrait`**：源卡右上角的人像在 `work/images/` 里是对应页的 `small` 图（manifest 中 `kind: "small"`，约 262×337），写成 `work/images/pNNN-xxxx.jpeg`。`sheet` 少了 `portrait`，卡片头部只剩文字，名字/真实身份会和右侧字段脱开；`build-book --check` 与 `batch-check` 会针对「本页有人像但没写 portrait」给警告。
 - 只要源 PDF 有可用插图，**首轮预览页/难页至少嵌入 1 张**；全篇至少保留 3 张关键插图（源书可用图不足 3 张时保留全部可用图）。长书建议每 4–6 页有一张视觉锚点。
 - 不要用同一张图反复填空；不要把整页图当背景压住正文。
 - 图片必须实际进入 HTML 并出现在 PDF 里；只放在 `work/images/` 不算完成。

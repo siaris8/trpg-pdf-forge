@@ -100,6 +100,7 @@ def main() -> int:
             spec_errors, spec_warnings = builder.validate_spec(spec)
             errors.extend(spec_errors)
             warnings.extend(spec_warnings)
+            warnings.extend(builder.portrait_hints(root, spec))
             for image in referenced_images(spec):
                 target = Path(image)
                 if not target.is_absolute():

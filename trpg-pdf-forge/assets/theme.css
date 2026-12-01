@@ -550,18 +550,37 @@ a {
 }
 
 .character-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 1mm;
+  display: grid;
+  grid-template-columns: max-content minmax(20mm, 1fr);
+  column-gap: 2mm;
+  row-gap: 1mm;
+  align-items: baseline;
   font-family: var(--sans);
   font-size: 8pt;
   color: var(--muted);
-  text-align: right;
-  min-width: 38mm;
+  min-width: 46mm;
+  max-width: 64mm;
+  margin: 0;
 }
 
-.character-meta b {
+.character-meta dt {
   color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.character-meta dt::after {
+  content: "：";
+}
+
+.character-meta dd {
+  margin: 0;
+}
+
+.character-meta .fill {
+  display: block;
+  min-height: 3mm;
+  border-bottom: 0.25mm solid var(--muted);
 }
 
 .character-grid {

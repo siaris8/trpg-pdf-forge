@@ -44,13 +44,34 @@
 | `display` | `text`、`class`、`style` |
 | `footnote` | `text` |
 
+## 信息卡（`sheet`）
+
+`sheet` 是重新排版的角色卡：`name` 与 `role` 在头部，`meta` 是标签/值两列，`left` / `right` / `bottom` 放属性、攻击、道途等表。
+
+- `portrait`：源卡右上角的人像，取 `work/images/` 里该页的 `small` 图（`manifest.json` 中 `kind: "small"`，约 262×337），写成 `work/images/pNNN-xxxx.jpeg`。**源卡有人像就必须写**，否则卡片头部只剩文字，名字和身份会跟右边的字段脱开。
+- `meta`：写成 `[["真实身份","蝙蝠女侠"], …]`，渲染为 `<dl>` 两列（标签右对齐、值左对齐）。不要自己拼成「标签：值」的一整句。
+
+```json
+{
+  "type": "sheet",
+  "name": "凯特·凯恩",
+  "role": "职阶：犯罪斗士",
+  "portrait": "work/images/p042-f62199a887c7.jpeg",
+  "meta": [["真实身份", "蝙蝠女侠"], ["活动范围", "哥谭暗影"]],
+  "left": [],
+  "right": [],
+  "bottom": []
+}
+```
+
 ## 校验
 
 `build-book.py --check` / `batch-check.py` 会检查：
 
 - `src` 存在且为合法页号；
 - 块类型在表内；表格 `rows` 每行长度等于 `head`；
-- `figure` 有 `src`，且图片文件存在；
+- `figure` 有 `src`，`sheet` 的 `portrait` 也按图片检查，文件不存在直接报错；
+- 本页 manifest 里有人像、但 `sheet` 没写 `portrait` 时给出警告（提醒补图，不阻断）；
 - 页 JSON 内没有 `【】` / `TODO` / `待补` 占位符。
 
 未知块类型直接报错，不会静默丢内容。

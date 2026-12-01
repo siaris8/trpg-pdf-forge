@@ -2,6 +2,16 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.1.2 — 2026-12-01
+
+**信息卡：人像与两列字段**
+
+- `sheet.meta` 从「整行右对齐」改成 `<dl>` 两列网格：标签右对齐加粗、值左对齐，标签列宽度固定，不再随值的长度左右漂移（「经验」那行不会再缩进），名字/真实身份/活动范围等字段一眼能对上。
+- `build-book.py` 新增 `portrait_hints()`：本页 `work/images/manifest.json` 里有人像、但 `sheet` 没写 `portrait` 时给出警告并列出候选文件；`batch-check.py` 同样汇报。
+- `PAGE-SCHEMA.md` / `INSTRUCTIONS.md` 明确：源卡有人像时 `sheet.portrait` 必填，取该页的 `small` 图（约 262×337）；`meta` 写标签/值对，不要拼成一句话。
+- `build-book --check` 现在会把所有警告打印出来（以前只计数）。
+- 测试 96 项通过。
+
 ## 3.1.1 — 2026-12-01
 
 **修复长文件名 PDF 无法导入 + 上传失败导致宿主崩溃**
