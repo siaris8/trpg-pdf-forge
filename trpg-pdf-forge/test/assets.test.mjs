@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -135,6 +136,37 @@ test('sheet projects upgrade their asset copy too', async () => {
     await loadSheetProject(root, project.id);
     assert.equal(await readFile(dir, 'INSTRUCTIONS.md'), '# instructions v4\n');
     assert.equal((await readManifest(dir)).pluginVersion, '1.3.0');
+  } finally {
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('a crafted manifest cannot delete files outside .trpg on upgrade', async () => {
+  const { base, assets } = await fixture();
+  try {
+    const root = path.join(base, 'root');
+    const project = await createProject(root, assets, { title: '测试模组', glossaryMode: 'blank' });
+    const dir = path.join(root, project.id);
+    const trpg = path.join(dir, '.trpg');
+    const outside = path.join(base, 'outside.txt');
+    await fs.writeFile(outside, 'precious\n', 'utf8');
+    const hash = createHash('sha256').update('precious\n').digest('hex');
+    const rel = path.relative(trpg, outside).split(path.sep).join('/');
+    assert.ok(rel.startsWith('..'), 'fixture must address outside the project');
+
+    const manifest = await readManifest(dir);
+    manifest.pluginVersion = '0.0.1';
+    manifest.files[rel] = hash;
+    await fs.writeFile(path.join(trpg, 'ASSETS.json'), JSON.stringify(manifest), 'utf8');
+
+    await writePackage(base, '2.0.0');
+    configureAssets(assets);
+    await loadProject(root, project.id);
+
+    assert.equal(await fs.readFile(outside, 'utf8'), 'precious\n', 'upgrade deleted an outside file');
+    const after = await readManifest(dir);
+    assert.equal(after.pluginVersion, '2.0.0');
+    assert.equal(after.files[rel], undefined);
   } finally {
     await fs.rm(base, { recursive: true, force: true });
   }

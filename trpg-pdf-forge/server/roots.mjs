@@ -117,6 +117,17 @@ async function workspacePathsOf(ctx) {
   return values;
 }
 
+/** Discovery walks the session directory; cache that walk briefly for polling clients. */
+let decodedCache = { at: 0, value: null };
+
+async function decodedWorkspacesCached() {
+  const now = Date.now();
+  if (decodedCache.value && now - decodedCache.at < 5000) return decodedCache.value;
+  const value = await decodeSessionWorkspaces();
+  decodedCache = { at: now, value };
+  return value;
+}
+
 async function collectBases(ctx) {
   const bases = new Set();
   const add = (value) => {
@@ -124,7 +135,7 @@ async function collectBases(ctx) {
     if (normalized) bases.add(normalized);
   };
   for (const value of await workspacePathsOf(ctx)) add(value);
-  for (const value of await decodeSessionWorkspaces()) add(value);
+  for (const value of await decodedWorkspacesCached()) add(value);
   add(resolveProfileBase());
   for (const value of String(process.env.TRPG_STUDIO_LEGACY_ROOTS || '').split(';')) add(value);
   return [...bases];
@@ -191,6 +202,11 @@ function persistKnownRoots(projects, sheets) {
         projects: await filterExistingRoots([...current.projects, ...projects], PROJECTS_DIRNAME),
         sheets: await filterExistingRoots([...current.sheets, ...sheets], SHEET_DIRNAME),
       };
+      // Polling clients call this every few seconds; only write when it changed.
+      if (
+        JSON.stringify(next.projects) === JSON.stringify(current.projects)
+        && JSON.stringify(next.sheets) === JSON.stringify(current.sheets)
+      ) return current;
       await writeJsonAtomic(knownRootsPath(), next);
       return next;
     })
@@ -226,7 +242,7 @@ async function rootsFor(ctx, { current, dirname, allowOverride }) {
 /** Every known PDF project root, newest source first. */
 export async function resolveProjectRoots(ctx, workspace) {
   return rootsFor(ctx, {
-    current: resolveProjectsRoot(ctx, workspace),
+    current: resolveProjectsRoot(ctx, await validatedWorkspace(ctx, workspace)),
     dirname: PROJECTS_DIRNAME,
     allowOverride: Boolean(process.env.TRPG_STUDIO_ROOT),
   });
@@ -235,10 +251,26 @@ export async function resolveProjectRoots(ctx, workspace) {
 /** Every known Excel sheet root, paired with the project roots. */
 export async function resolveSheetRoots(ctx, workspace) {
   return rootsFor(ctx, {
-    current: resolveSheetRoot(ctx, workspace),
+    current: resolveSheetRoot(ctx, await validatedWorkspace(ctx, workspace)),
     dirname: SHEET_DIRNAME,
     allowOverride: Boolean(process.env.TRPG_SHEET_ROOT),
   });
+}
+
+/**
+ * A UI-supplied workspace is only honoured when it is a workspace this Host
+ * actually knows (registry, live sessions, remembered roots). Anything else
+ * falls back to the default root instead of creating directories anywhere.
+ */
+export async function validatedWorkspace(ctx, value) {
+  const normalized = normalizeRoot(value);
+  if (!normalized) return undefined;
+  const key = (item) => (process.platform === 'win32' ? item.toLowerCase() : item);
+  const target = key(normalized);
+  const candidates = await collectBases(ctx);
+  const known = await readKnownRoots();
+  for (const root of [...known.projects, ...known.sheets]) candidates.push(path.dirname(root));
+  return candidates.some((base) => key(base) === target) ? normalized : undefined;
 }
 
 export { samePath, isDirectory };

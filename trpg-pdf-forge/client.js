@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'trpg-studio';
     const API = '/api/trpg-studio';
     const SHEET_API = '/api/trpg-sheets';
-    const FALLBACK_VERSION = '3.1.2';
+    const FALLBACK_VERSION = '3.1.3';
     const MAX_PDF = 150 * 1024 * 1024;
 
     const zh = {
@@ -1594,7 +1594,7 @@ window.__ModuleLoader__.load({
                 h('div', { style: { minWidth: 0 } },
                   h('div', { className: 'trpg-trash-title' }, item.title || item.id),
                   h('div', { className: 'trpg-meta', style: { marginTop: 3 } },
-                    `${item.deletedAt ? formatDate(item.deletedAt) : ''}${item.root ? ` · ${item.root}` : ''}`),
+                    `${item.deletedAt ? formatDate(item.deletedAt) : ''}${Number(item.bytes) ? ` · ${formatBytes(item.bytes)}` : ''}${item.root ? ` · ${item.root}` : ''}`),
                 ),
                 h('div', { className: 'trpg-trash-actions' },
                   h('button', { type: 'button', className: 'trpg-btn small', disabled: busy, onClick: () => restore(item) }, t('restore')),

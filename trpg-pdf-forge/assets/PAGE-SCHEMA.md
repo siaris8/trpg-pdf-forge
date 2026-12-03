@@ -71,6 +71,10 @@
 - `src` 存在且为合法页号；
 - 块类型在表内；表格 `rows` 每行长度等于 `head`；
 - `figure` 有 `src`，`sheet` 的 `portrait` 也按图片检查，文件不存在直接报错；
+- 图片路径必须是项目内相对路径：绝对路径、UNC、带 scheme 的值一律报错；
+- 结构字段走白名单：`widths` 形如 `30%`、`align` 取 `num/center/left/right`、`class` 为小写 token、
+  `sheet.id` 为 `[a-z0-9-]`、`blank/marks` 为 0–200 整数、`display.style` 只允许白名单属性且禁止 `url(...)`；
+  不合法直接报错，不会拼进 HTML 属性；
 - 本页 manifest 里有人像、但 `sheet` 没写 `portrait` 时给出警告（提醒补图，不阻断）；
 - 页 JSON 内没有 `【】` / `TODO` / `待补` 占位符。
 

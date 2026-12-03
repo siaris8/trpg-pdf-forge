@@ -44,6 +44,8 @@ if (!chromePath) {
 }
 
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-pdf-'));
+// CDP over stdio pipes: a TCP debugging port would let any local process
+// drive this browser (and read local files through it) while it renders.
 const browser = spawn(chromePath, [
   '--headless=new',
   '--disable-gpu',
@@ -53,31 +55,20 @@ const browser = spawn(chromePath, [
   '--disable-extensions',
   '--disable-background-networking',
   `--user-data-dir=${profile}`,
-  '--remote-debugging-port=0',
+  '--remote-debugging-pipe',
   'about:blank',
-], { stdio: 'ignore', windowsHide: true });
+], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true });
 
-let ws;
 let cdp;
 try {
-  const port = await waitForPort(profile, timeoutMs);
-  const targets = await fetchJson(`http://127.0.0.1:${port}/json/list`);
-  const page = targets.find((target) => target.type === 'page');
-  if (!page?.webSocketDebuggerUrl) throw new Error('Chrome 没有可用的页面目标。');
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('连接 Chrome DevTools 超时。')), 10000);
-    ws.onopen = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    ws.onerror = (event) => {
-      clearTimeout(timer);
-      reject(new Error(`连接 Chrome DevTools 失败：${event?.message || 'unknown'}`));
-    };
-  });
-  cdp = makeCdp(ws);
-  await cdp.send('Page.enable');
+  cdp = makeCdp(browser.stdio[3], browser.stdio[4]);
+  // The pipe endpoint is the browser target; page domains live on a session.
+  const { targetInfos } = await cdp.send('Target.getTargets', {}, timeoutMs);
+  const page = (targetInfos || []).find((target) => target.type === 'page');
+  if (!page) throw new Error('Chrome 没有可用的页面目标。');
+  const attached = await cdp.send('Target.attachToTarget', { targetId: page.targetId, flatten: true }, timeoutMs);
+  cdp.useSession(attached.sessionId);
+  await cdp.send('Page.enable', {}, timeoutMs);
   await cdp.send('Runtime.enable');
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 794,
@@ -210,10 +201,9 @@ try {
   console.error(error?.stack || error?.message || error);
   process.exitCode = 1;
 } finally {
-  try { ws?.close(); } catch { /* ignore */ }
-  try {
-    cdp?.close();
-  } catch { /* ignore */ }
+  try { cdp?.close(); } catch { /* ignore */ }
+  try { browser.stdio[3]?.destroy(); } catch { /* ignore */ }
+  try { browser.stdio[4]?.destroy(); } catch { /* ignore */ }
   browser.kill();
   await new Promise((resolve) => setTimeout(resolve, 250));
   await fs.rm(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 }).catch(() => {});
@@ -256,20 +246,64 @@ function findChrome() {
   return candidates.find((candidate) => candidate && existsSync(candidate)) || null;
 }
 
-async function waitForPort(profileDir, timeout) {
-  const portFile = path.join(profileDir, 'DevToolsActivePort');
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    try {
-      const text = await fs.readFile(portFile, 'utf8');
-      const port = Number(text.split(/\r?\n/)[0]);
-      if (Number.isInteger(port) && port > 0) return port;
-    } catch {
-      // The browser is still starting.
+function makeCdp(write, read) {
+  let id = 0;
+  let sessionId = null;
+  const pending = new Map();
+  let buffer = '';
+  read.setEncoding('utf8');
+  read.on('data', (chunk) => {
+    buffer += chunk;
+    let cut;
+    while ((cut = buffer.indexOf('\0')) >= 0) {
+      const raw = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 1);
+      if (!raw) continue;
+      let message;
+      try {
+        message = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (!message.id || !pending.has(message.id)) continue;
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      clearTimeout(entry.timer);
+      if (message.error) entry.reject(new Error(JSON.stringify(message.error)));
+      else entry.resolve(message.result);
     }
-    await sleep(100);
-  }
-  throw new Error('Chrome 启动超时。');
+  });
+  const failAll = (reason) => {
+    for (const entry of pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+    }
+    pending.clear();
+  };
+  read.on('close', () => failAll('Chrome DevTools pipe 已关闭。'));
+  read.on('error', () => failAll('Chrome DevTools pipe 读取失败。'));
+  return {
+    useSession(value) {
+      sessionId = value;
+    },
+    send(method, params = {}, timeout = 60000) {
+      id += 1;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (!pending.has(id)) return;
+          pending.delete(id);
+          reject(new Error(`DevTools 命令超时：${method}`));
+        }, timeout);
+        pending.set(id, { resolve, reject, timer });
+        const message = { id, method, params };
+        if (sessionId) message.sessionId = sessionId;
+        write.write(`${JSON.stringify(message)}\0`);
+      });
+    },
+    close() {
+      try { write.end(); } catch { /* ignore */ }
+    },
+  };
 }
 
 async function waitForReady(cdpClient, timeout) {
@@ -283,55 +317,6 @@ async function waitForReady(cdpClient, timeout) {
     await sleep(100);
   }
   throw new Error('HTML 加载超时。');
-}
-
-async function fetchJson(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
-  return response.json();
-}
-
-function makeCdp(socket) {
-  let id = 0;
-  const pending = new Map();
-  socket.onmessage = (event) => {
-    let message;
-    try {
-      message = JSON.parse(event.data);
-    } catch {
-      return;
-    }
-    if (!message.id || !pending.has(message.id)) return;
-    const entry = pending.get(message.id);
-    pending.delete(message.id);
-    clearTimeout(entry.timer);
-    if (message.error) entry.reject(new Error(JSON.stringify(message.error)));
-    else entry.resolve(message.result);
-  };
-  socket.onclose = () => {
-    for (const entry of pending.values()) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error('Chrome DevTools 连接已关闭。'));
-    }
-    pending.clear();
-  };
-  return {
-    send(method, params = {}) {
-      id += 1;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          if (!pending.has(id)) return;
-          pending.delete(id);
-          reject(new Error(`DevTools 命令超时：${method}`));
-        }, 60000);
-        pending.set(id, { resolve, reject, timer });
-        socket.send(JSON.stringify({ id, method, params }));
-      });
-    },
-    close() {
-      try { socket.close(); } catch { /* ignore */ }
-    },
-  };
 }
 
 function headerTemplate(text) {

@@ -97,7 +97,7 @@ def main() -> int:
         if not proof["ok"]:
             errors.extend(f"校对未通过：{item}" for item in proof["errors"])
         for spec in specs:
-            spec_errors, spec_warnings = builder.validate_spec(spec)
+            spec_errors, spec_warnings = builder.validate_spec(spec, root)
             errors.extend(spec_errors)
             warnings.extend(spec_warnings)
             warnings.extend(builder.portrait_hints(root, spec))

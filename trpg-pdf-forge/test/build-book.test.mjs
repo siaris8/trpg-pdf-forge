@@ -119,6 +119,60 @@ test('build-book warns when a sheet page has a portrait but the block omits it',
   }
 });
 
+test('attribute injection in page JSON cannot escape into HTML', async () => {
+  const dir = await fixture();
+  try {
+    await fs.mkdir(path.join(dir, 'work', 'images'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'work', 'images', 'p007-x.jpeg'), 'img', 'utf8');
+    await fs.writeFile(path.join(dir, 'work', 'pages', 'a7.json'), JSON.stringify({
+      src: [7], kind: 'text', h2: '注入',
+      top: [
+        { type: 'figure', src: 'work/images/p007-x.jpeg', alt: 'x" onerror="window.pwn=1' },
+        { type: 'display', text: '展示', class: 'ok" onclick="x', style: 'color:red; background:url(http://evil.example)' },
+      ],
+    }), 'utf8');
+    const result = spawnSync(process.execPath, [runner, builder, '--root', dir, '--check'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, 'injected class/style must fail validation');
+    assert.match(result.stderr, /class 含非法 token/);
+    assert.match(result.stderr, /style 含不允许的声明/);
+
+    // With only the alt payload (legal structure) the build must escape quotes.
+    await fs.writeFile(path.join(dir, 'work', 'pages', 'a7.json'), JSON.stringify({
+      src: [7], kind: 'text', h2: '注入',
+      top: [{ type: 'figure', src: 'work/images/p007-x.jpeg', alt: 'x" onerror="window.pwn=1' }],
+    }), 'utf8');
+    python([builder, '--root', dir, '--all', '--out', 'book/body.html', '--title', '测试书'], dir);
+    const html = await fs.readFile(path.join(dir, 'book', 'body.html'), 'utf8');
+    assert.ok(!html.includes('onerror="'), 'alt quote breakout reached the HTML');
+    assert.match(html, /alt="x&quot; onerror=&quot;/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('structural fields and image paths are validated, not interpolated', async () => {
+  const dir = await fixture();
+  try {
+    const cases = [
+      { src: [8], top: [{ type: 'table', head: ['A'], rows: [['1']], widths: ['10%" onclick="x'] }] },
+      { src: [8], top: [{ type: 'table', head: ['A'], rows: [['1']], align: ['num" onmouseover="x'] }] },
+      { src: [8], top: [{ type: 'sheet', id: 'x" onmouseover="y', name: '卡', meta: [], left: [], right: [], bottom: [] }] },
+      { src: [8], top: [{ type: 'figure', src: 'C:\\Windows\\win.ini' }] },
+      { src: [8], top: [{ type: 'figure', src: '\\\\server\\share\\x.png' }] },
+      { src: [8], top: [{ type: 'figure', src: 'work/images/missing.png' }] },
+      { src: [8], top: [{ type: 'sheet', name: '卡', marks: 'lots', meta: [], left: [], right: [], bottom: [] }] },
+    ];
+    for (const [index, spec] of cases.entries()) {
+      await fs.writeFile(path.join(dir, 'work', 'pages', `case${index}.json`), JSON.stringify(spec), 'utf8');
+      const result = spawnSync(process.execPath, [runner, builder, '--root', dir, '--check'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(result.status, 1, `case ${index} should fail: ${result.stdout}`);
+      await fs.rm(path.join(dir, 'work', 'pages', `case${index}.json`));
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('build-book rejects unknown blocks and placeholders', async () => {
   const dir = await fixture();
   try {

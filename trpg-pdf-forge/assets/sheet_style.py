@@ -1,7 +1,30 @@
 """Shared visual language for the Excel character-sheet template and demo."""
+import re
+
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.page import PageMargins
 from openpyxl.worksheet.properties import PageSetupProperties
+
+# Formulas that can reach the network or the shell when a workbook is opened.
+# Text coming from a source PDF must never become one of these.
+DANGEROUS_FORMULA = re.compile(
+    r"^=\s*(HYPERLINK|WEBSERVICE|FILTERXML|IMPORTXML|CMD|EXEC|DDE|CALL|REGISTER|SHELL|RUN)\b",
+    re.I,
+)
+
+
+def is_dangerous_formula(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    return bool(DANGEROUS_FORMULA.match(value)) or "|cmd|" in value.lower()
+
+
+def put_text(cell, value):
+    """Assign prose as a literal string so `=…` text cannot become a formula."""
+    cell.value = value
+    if isinstance(value, str):
+        cell.data_type = "s"
+    return cell
 
 PAPER = "F6EEDC"
 INK = "1E1B16"
@@ -41,7 +64,7 @@ def font(size=BODY_SIZE, bold=False, color=INK, italic=False):
 def title(ws, text, end="H", subtitle=""):
     ws.merge_cells(f"A1:{end}2")
     cell = ws["A1"]
-    cell.value = text
+    put_text(cell, text)
     cell.font = font(TITLE_SIZE, True, PAPER)
     cell.fill = fill(NAVY)
     cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -53,7 +76,7 @@ def title(ws, text, end="H", subtitle=""):
     if subtitle:
         ws.merge_cells(f"A3:{end}3")
         cell = ws["A3"]
-        cell.value = subtitle
+        put_text(cell, subtitle)
         cell.font = font(SMALL_SIZE, False, MUTED, True)
         cell.fill = fill(PAPER)
         cell.alignment = LEFT
@@ -63,7 +86,7 @@ def title(ws, text, end="H", subtitle=""):
 def section(ws, row, text, end="H", color=NAVY):
     ws.merge_cells(f"A{row}:{end}{row}")
     cell = ws[f"A{row}"]
-    cell.value = text
+    put_text(cell, text)
     cell.font = font(11.5, True, PAPER)
     cell.fill = fill(color)
     cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -73,7 +96,7 @@ def section(ws, row, text, end="H", color=NAVY):
 
 def table_header(ws, row, headers, start=1):
     for offset, header in enumerate(headers):
-        cell = ws.cell(row=row, column=start + offset, value=header)
+        cell = put_text(ws.cell(row=row, column=start + offset), header)
         cell.font = font(BODY_SIZE, True, PAPER)
         cell.fill = fill(NAVY)
         cell.alignment = CENTER
@@ -84,7 +107,11 @@ def table_header(ws, row, headers, start=1):
 def data_row(ws, row, values, start=1, calc_columns=(), height=24):
     for offset, value in enumerate(values):
         col = start + offset
-        cell = ws.cell(row=row, column=col, value=value)
+        cell = ws.cell(row=row, column=col)
+        if is_dangerous_formula(value):
+            put_text(cell, value)
+        else:
+            cell.value = value
         cell.font = font(BODY_SIZE, False, INK)
         cell.fill = fill(CALC if col in calc_columns else INPUT)
         cell.border = BORDER
@@ -116,7 +143,7 @@ def setup(ws, print_area, freeze="A5", tab=NAVY, landscape=False):
 def note(ws, row, text, end="H"):
     ws.merge_cells(f"A{row}:{end}{row}")
     cell = ws[f"A{row}"]
-    cell.value = text
+    put_text(cell, text)
     cell.font = font(SMALL_SIZE, False, MUTED, True)
     cell.alignment = LEFT
     cell.fill = fill(PAPER)
@@ -129,7 +156,7 @@ def label_value(ws, row, pairs):
     for label, value, label_span, value_span in pairs:
         if label_span > 1:
             ws.merge_cells(start_row=row, start_column=col, end_row=row, end_column=col + label_span - 1)
-        cell = ws.cell(row=row, column=col, value=label)
+        cell = put_text(ws.cell(row=row, column=col), label)
         cell.font = font(BODY_SIZE, True, MUTED)
         cell.fill = fill(PAPER)
         cell.alignment = LEFT
@@ -140,7 +167,7 @@ def label_value(ws, row, pairs):
         col += label_span
         if value_span > 1:
             ws.merge_cells(start_row=row, start_column=col, end_row=row, end_column=col + value_span - 1)
-        cell = ws.cell(row=row, column=col, value=value)
+        cell = put_text(ws.cell(row=row, column=col), value)
         cell.font = font(BODY_SIZE, False, INK)
         cell.fill = fill(INPUT)
         cell.alignment = LEFT

@@ -17,7 +17,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment
 from sheet_style import (
     BORDER, CENTER, GOLD, INK, INPUT, LEFT, MUTED, NAVY, PAPER, RED,
-    fill, font, label_value, section, setup, table_header, title,
+    fill, font, label_value, put_text, section, setup, table_header, title,
 )
 
 SCHEMA_VERSION = 1
@@ -120,7 +120,7 @@ def _write_table(ws, row: int, headers: list[str], rows: list[list[str]]) -> int
             cell.font = font(10.5, False, INK)
             cell.alignment = LEFT
         for col, value in enumerate(values[: len(headers)], start=1):
-            ws.cell(row=current, column=col, value=value)
+            put_text(ws.cell(row=current, column=col), value)
         ws.row_dimensions[current].height = 24
         current += 1
     return current

@@ -11,6 +11,8 @@ import {
   inspectFiles,
   listAllProjects,
   listProjects,
+  loadProject,
+  projectFileStat,
   saveUpload,
   statusOf,
   writeReview,
@@ -248,6 +250,64 @@ test('status is derived from files, review, and QA', async () => {
   };
   assert.equal(statusOf({ review: { decision: 'approve' } }, done), 'done');
   assert.equal(statusOf({ review: { decision: 'approve' } }, { ...done, bookmarksReport: false }), 'warning');
+});
+
+test('file serving refuses directory-symlink escapes', async () => {
+  const { root, assets } = await fixture();
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-escape-'));
+  try {
+    const project = await createProject(root, assets, { title: '符号链接', glossaryMode: 'blank' });
+    const dir = path.join(root, project.id);
+    await fs.writeFile(path.join(outside, 'secret.txt'), 'secret\n', 'utf8');
+    await fs.symlink(outside, path.join(dir, 'linked'), 'junction');
+    await assert.rejects(
+      () => projectFileStat(dir, 'linked/secret.txt'),
+      (error) => error.status === 404,
+    );
+    // A regular file inside the project still serves.
+    const stat = await projectFileStat(dir, 'project.json');
+    assert.ok(stat.size > 0);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(assets, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  }
+});
+
+test('upload names avoid Windows device names and trailing dots', async () => {
+  const { root, assets } = await fixture();
+  try {
+    const project = await createProject(root, assets, { title: '文件名', glossaryMode: 'blank' });
+    const device = await upload(root, project.id, 'glossary', 'CON.csv', 'source,target\na,b\n');
+    assert.equal(device.name, '_CON.csv');
+    const dots = await upload(root, project.id, 'glossary', 'notes.csv.', 'source,target\na,b\n');
+    assert.equal(dots.name, 'notes.csv');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(assets, { recursive: true, force: true });
+  }
+});
+
+test('loading a project purges stale upload temporaries only', async () => {
+  const { root, assets } = await fixture();
+  try {
+    const project = await createProject(root, assets, { title: '残留', glossaryMode: 'blank' });
+    const dir = path.join(root, project.id);
+    const uploadDir = path.join(dir, '.upload');
+    await fs.mkdir(uploadDir, { recursive: true });
+    const stale = path.join(uploadDir, 'old.part');
+    const fresh = path.join(uploadDir, 'live.part');
+    await fs.writeFile(stale, 'x', 'utf8');
+    await fs.writeFile(fresh, 'y', 'utf8');
+    const old = new Date(Date.now() - 2 * 3600_000);
+    await fs.utimes(stale, old, old);
+    await loadProject(root, project.id);
+    assert.equal(await exists(stale), false);
+    assert.equal(await exists(fresh), true);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(assets, { recursive: true, force: true });
+  }
 });
 
 test('clamps a long upload name without dropping its extension', async () => {

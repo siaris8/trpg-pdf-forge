@@ -153,7 +153,7 @@ test('creates projects in the workspace the UI reports', async () => {
   const ctx = {
     connection: { fetch: { register(route) { routes.set(route.path, route); return () => {}; } } },
     effect(callback) { return callback(); },
-    sessions: { list: () => [] },
+    sessions: { list: () => [{ cwd: workspace }] },
   };
   const cwd = encodeURIComponent(workspace);
   try {
@@ -162,6 +162,15 @@ test('creates projects in the workspace the UI reports', async () => {
       new Request(`http://dsh.internal/api/trpg-studio/info?cwd=${cwd}`),
     )).json();
     assert.equal(info.root, path.join(workspace, 'trpg-projects'));
+
+    // An unknown workspace must not become a project root: it falls back to
+    // the live Session workspace, and nothing is created under the stranger.
+    const strangerPath = path.join(base, 'stranger');
+    const stranger = await (await routes.get('/api/trpg-studio/info').fetch(
+      new Request(`http://dsh.internal/api/trpg-studio/info?cwd=${encodeURIComponent(strangerPath)}`),
+    )).json();
+    assert.equal(stranger.root, path.join(workspace, 'trpg-projects'));
+    assert.equal(await fs.stat(strangerPath).then(() => true).catch(() => false), false);
 
     const created = await (await routes.get('/api/trpg-studio/projects').fetch(
       new Request(`http://dsh.internal/api/trpg-studio/projects?cwd=${cwd}`, {
@@ -187,6 +196,22 @@ test('creates projects in the workspace the UI reports', async () => {
     if (previous.home === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = previous.home;
     await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test('chunked JSON bodies are capped while streaming', async () => {
+  const env = await setup();
+  try {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1024 * 1024 + 1));
+        controller.close();
+      },
+    });
+    const response = await env.call('/api/trpg-studio/action', { method: 'POST', body: stream, duplex: 'half' });
+    assert.equal(response.status, 413);
+  } finally {
+    await env.cleanup();
   }
 });
 

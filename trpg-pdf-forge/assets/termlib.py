@@ -298,10 +298,19 @@ def summarize_terms(result: dict) -> dict:
     }
 
 
+FORMULA_LEAD = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value) -> str:
+    """Prefix formula-leading cells so Excel/WPS treats them as text (CSV injection)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(FORMULA_LEAD) else text
+
+
 def write_candidates(path: Path, candidates: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["source", "target", "category", "notes"])
         writer.writeheader()
         for row in candidates:
-            writer.writerow(row)
+            writer.writerow({key: csv_safe(row.get(key, "")) for key in ("source", "target", "category", "notes")})

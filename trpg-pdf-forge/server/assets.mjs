@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { writeJsonAtomic } from './util.mjs';
+import { safeJoin, writeJsonAtomic } from './util.mjs';
 
 /**
  * Project-local copy of the plugin's helper assets.
@@ -25,6 +25,8 @@ const inFlight = new Map(); // project dir -> Promise
 export function configureAssets(assetsDir) {
   configuredAssets = assetsDir ? path.resolve(assetsDir) : null;
   versionCache = { file: null, stamp: null, version: null };
+  ready.clear();
+  inFlight.clear();
 }
 
 /** The installed plugin version, read from the package.json next to `assets/`. */
@@ -110,6 +112,7 @@ export async function ensureProjectAssets(dir) {
     return { ok: false, refreshed: false, reason: 'missing-project' };
   }
   if (ready.get(dir) === version) return { ok: true, refreshed: false, version };
+  if (ready.size > 512) ready.clear();
   if (inFlight.has(dir)) return inFlight.get(dir);
   const task = refresh(dir, version)
     .then((result) => {
@@ -137,11 +140,18 @@ async function refresh(dir, version) {
   const pluginFiles = await listFiles(configuredAssets);
   const files = {};
   const kept = [];
+  const skipped = [];
   let copied = 0;
 
   for (const rel of pluginFiles) {
     const source = path.join(configuredAssets, rel);
-    const target = path.join(trpg, rel);
+    let target;
+    try {
+      target = safeJoin(trpg, rel);
+    } catch {
+      skipped.push(rel);
+      continue;
+    }
     const targetHash = await hashIfExists(target);
     const recorded = manifest?.files ? manifest.files[rel] : undefined;
     const modified = targetHash !== null && (
@@ -162,7 +172,15 @@ async function refresh(dir, version) {
   if (manifest?.files) {
     for (const rel of Object.keys(manifest.files)) {
       if (pluginFiles.includes(rel)) continue;
-      const target = path.join(trpg, rel);
+      // The manifest lives inside the project and is writable by whoever owns
+      // the project: never let its keys address anything outside `.trpg`.
+      let target;
+      try {
+        target = safeJoin(trpg, rel);
+      } catch {
+        skipped.push(rel);
+        continue;
+      }
       const targetHash = await hashIfExists(target);
       if (targetHash === null) continue;
       if (targetHash === manifest.files[rel]) {
@@ -175,5 +193,5 @@ async function refresh(dir, version) {
   }
 
   await writeJsonAtomic(manifestPath, { schemaVersion: 1, pluginVersion: version, files });
-  return { ok: true, refreshed: copied > 0 || removed > 0 || kept.length > 0, version, copied, removed, kept };
+  return { ok: true, refreshed: copied > 0 || removed > 0 || kept.length > 0, version, copied, removed, kept, skipped };
 }

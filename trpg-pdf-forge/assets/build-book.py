@@ -40,7 +40,7 @@ PLACEHOLDER = re.compile(r"【|】|TODO|待补")
 
 
 def esc(text) -> str:
-    return html.escape(str(text), quote=False)
+    return html.escape(str(text), quote=True)
 
 
 def inline(text) -> str:
@@ -56,6 +56,81 @@ def inline(text) -> str:
     return "".join(out)
 
 
+# Structural fields land in HTML attributes, so they are validated, not escaped
+# into place: a page JSON must never be able to break out of an attribute.
+CLASS_TOKEN = re.compile(r"^[a-z][a-z0-9-]*$")
+WIDTH_VALUE = re.compile(r"^\d{1,3}(?:\.\d+)?%$")
+HEIGHT_VALUE = re.compile(r"^\d{1,4}(?:\.\d+)?(?:mm|cm|pt|px|%)$")
+SHEET_ID = re.compile(r"^[a-z0-9-]{1,64}$")
+ALIGN_VALUES = {"", "num", "center", "left", "right"}
+STYLE_PROPS = {
+    "font-size", "font-family", "font-weight", "font-style", "color", "background",
+    "background-color", "text-align", "margin", "padding", "width", "max-width",
+    "letter-spacing", "line-height", "border", "border-radius", "display", "gap",
+}
+BAD_CSS = re.compile(r"url\(|expression\(|javascript:|@", re.I)
+COUNT_CAP = 200
+
+
+def class_tokens(value) -> list[str]:
+    return [token for token in str(value or "").split() if CLASS_TOKEN.match(token)]
+
+
+def class_attr(value) -> str:
+    return " ".join(class_tokens(value))
+
+
+def align_attr(value) -> str:
+    return value if isinstance(value, str) and value in ALIGN_VALUES and value else ""
+
+
+def style_declarations(value) -> list[tuple[str, str, bool]]:
+    """(property, value, accepted) per declaration; rejected ones are reported."""
+    rows = []
+    for declaration in str(value or "").split(";"):
+        if not declaration.strip():
+            continue
+        prop, sep, val = declaration.partition(":")
+        prop, val = prop.strip().lower(), val.strip()
+        ok = bool(sep) and prop in STYLE_PROPS and bool(val) and not BAD_CSS.search(val)
+        rows.append((prop, val, ok))
+    return rows
+
+
+def safe_style(value) -> str:
+    return ";".join(f"{prop}:{val}" for prop, val, ok in style_declarations(value) if ok)
+
+
+def count_value(value, default=0, cap=COUNT_CAP) -> int:
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int) and 0 <= value <= cap:
+        return value
+    return default
+
+
+def image_problems(root: Path, src) -> list[str]:
+    """A referenced image must be a project-relative existing file."""
+    if not src:
+        return ["缺少 src"]
+    text = str(src)
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", text) or text.startswith("\\\\") or text.startswith("//"):
+        return [f"图片路径不允许 scheme/UNC：{text}"]
+    target = Path(text)
+    if target.is_absolute():
+        return [f"图片路径必须是项目相对路径：{text}"]
+    resolved = (root / target).resolve()
+    try:
+        inside = os.path.commonpath([resolved, root.resolve()]) == str(root.resolve())
+    except ValueError:
+        inside = False
+    if not inside:
+        return [f"图片路径超出项目目录：{text}"]
+    if not resolved.is_file():
+        return [f"图片不存在：{text}"]
+    return []
+
+
 class Renderer:
     def __init__(self, root: Path, out_dir: Path, format_plan: dict | None = None):
         self.root = Path(root)
@@ -69,13 +144,20 @@ class Renderer:
     def rel(self, src: str) -> str:
         if not src:
             return ""
-        target = Path(src)
-        if not target.is_absolute():
-            target = self.root / target
+        text = str(src)
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", text) or text.startswith("\\\\") or text.startswith("//"):
+            return ""
+        target = Path(text)
+        if target.is_absolute():
+            return ""
+        resolved = (self.root / target).resolve()
+        root = self.root.resolve()
         try:
-            return Path(os.path.relpath(target, self.out_dir)).as_posix()
+            if os.path.commonpath([resolved, root]) != str(root):
+                return ""
+            return Path(os.path.relpath(resolved, self.out_dir)).as_posix()
         except ValueError:
-            return target.as_posix()
+            return ""
 
     def table(self, block: dict) -> str:
         cls = ["table"]
@@ -85,25 +167,36 @@ class Renderer:
             cls.append("wide")
         if block.get("sheet"):
             cls.append("sheet")
-        cls.extend(block.get("class") or [])
+        cls.extend(class_tokens(block.get("class")))
         widths = block.get("widths") or []
+        if not isinstance(widths, list):
+            widths = []
+        aligns = block.get("align") or []
+        if not isinstance(aligns, list):
+            aligns = []
         out = [f'<table class="{" ".join(cls)}">']
         if block.get("caption"):
             out.append(f'<caption>{inline(block["caption"])}</caption>')
         if block.get("head"):
             ths = []
             for index, cell in enumerate(block["head"]):
-                style = f' style="width:{widths[index]}"' if index < len(widths) else ""
-                align = block.get("align", [])[index] if index < len(block.get("align", [])) else ""
-                cls_attr = f' class="{align}"' if align else ""
+                width = str(widths[index]) if index < len(widths) else ""
+                style = f' style="width:{width}"' if WIDTH_VALUE.match(width) else ""
+                align = aligns[index] if index < len(aligns) else ""
+                cls_attr = f' class="{align_attr(align)}"' if align_attr(align) else ""
                 ths.append(f'<th scope="col"{cls_attr}{style}>{inline(cell)}</th>')
             out.append("<thead><tr>" + "".join(ths) + "</tr></thead>")
         out.append("<tbody>")
-        for row in block.get("rows", []):
+        rows = block.get("rows") or []
+        if not isinstance(rows, list):
+            rows = []
+        for row in rows:
+            if not isinstance(row, list):
+                continue
             tds = []
             for index, cell in enumerate(row):
-                align = block.get("align", [])[index] if index < len(block.get("align", [])) else ""
-                cls_attr = f' class="{align}"' if align else ""
+                align = aligns[index] if index < len(aligns) else ""
+                cls_attr = f' class="{align_attr(align)}"' if align_attr(align) else ""
                 tds.append(f"<td{cls_attr}>{inline(cell)}</td>")
             out.append("<tr>" + "".join(tds) + "</tr>")
         out.append("</tbody></table>")
@@ -111,8 +204,8 @@ class Renderer:
 
     def figure(self, block: dict) -> str:
         src = self.rel(block.get("src", ""))
-        height = block.get("height")
-        style = f' style="max-height:{height};width:100%;object-fit:cover"' if height else ""
+        height = str(block.get("height") or "")
+        style = f' style="max-height:{height};width:100%;object-fit:cover"' if HEIGHT_VALUE.match(height) else ""
         cap = f'<figcaption>{inline(block["caption"])}</figcaption>' if block.get("caption") else ""
         return (
             f'<figure class="figure{" full-bleed" if block.get("fullBleed") else ""}">'
@@ -120,7 +213,9 @@ class Renderer:
         )
 
     def sheet(self, block: dict) -> str:
-        out = [f'<div class="character-sheet" id="{block.get("id", "")}">']
+        sheet_id = str(block.get("id", ""))
+        sheet_id = sheet_id if SHEET_ID.match(sheet_id) else ""
+        out = [f'<div class="character-sheet" id="{sheet_id}">']
         out.append('<div class="character-head">')
         if block.get("portrait"):
             out.append(
@@ -146,7 +241,7 @@ class Renderer:
 
         def section(item: dict) -> str:
             if item.get("blank"):
-                body = "".join('<div class="blank-line"></div>' for _ in range(int(item["blank"])))
+                body = "".join('<div class="blank-line"></div>' for _ in range(count_value(item["blank"])))
                 return f'<h3>{inline(item["title"])}</h3>{body}'
             if item.get("table"):
                 table = dict(item["table"])
@@ -168,8 +263,8 @@ class Renderer:
             track = block["track"]
             impair1, impair2 = 25, 30
             if isinstance(track, dict):
-                impair1 = int(track.get("impair1", 25))
-                impair2 = int(track.get("impair2", 30))
+                impair1 = count_value(track.get("impair1", 25), 25, 60) or 25
+                impair2 = count_value(track.get("impair2", 30), 30, 60) or 30
             cells = []
             for number in range(1, 61):
                 cls = ' class="th"' if number in (impair1, impair2) else ""
@@ -182,7 +277,7 @@ class Renderer:
                 '<div class="track-grid">' + "".join(cells) + "</div></div>"
             )
         if block.get("marks"):
-            boxes = '<span class="box"></span>' * int(block["marks"])
+            boxes = '<span class="box"></span>' * count_value(block["marks"])
             out.append(
                 '<div class="marks-row"><span class="label">死亡印记 MARKS OF DEATH</span>'
                 + boxes + "</div>"
@@ -255,7 +350,7 @@ class Renderer:
             return self.sheet(block)
         if kind == "display":
             return (
-                f'<div class="display {block.get("class", "")}" style="{block.get("style", "")}">'
+                f'<div class="display {class_attr(block.get("class"))}" style="{esc(safe_style(block.get("style")))}">'
                 f'{inline(block.get("text", ""))}</div>'
             )
         if kind == "footnote":
@@ -386,7 +481,7 @@ def portrait_hints(root: Path, spec: dict) -> list[str]:
     return hints
 
 
-def validate_spec(spec: dict) -> tuple[list[str], list[str]]:
+def validate_spec(spec: dict, root: Path | None = None) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     name = spec.get("_file", "?")
@@ -395,7 +490,39 @@ def validate_spec(spec: dict) -> tuple[list[str], list[str]]:
         return errors, warnings
     if not isinstance(src, list) or not src:
         errors.append(f"{name}: 缺少 src 源页数组")
-    for block in list(spec.get("top") or []) + list(spec.get("col1") or []) + list(spec.get("col2") or []) + list(spec.get("bottom") or []):
+
+    def check_image(label: str, value) -> None:
+        if root is None or not value:
+            return
+        for problem in image_problems(root, value):
+            errors.append(f"{name}: {label} {problem}")
+
+    def check_structure(block: dict, label: str) -> None:
+        for token in str(block.get("class") or "").split():
+            if not CLASS_TOKEN.match(token):
+                errors.append(f"{name}: {label} class 含非法 token {token!r}")
+        widths = block.get("widths")
+        if widths is not None:
+            if not isinstance(widths, list):
+                errors.append(f"{name}: {label} widths 必须是数组")
+            else:
+                for width in widths:
+                    if not isinstance(width, str) or not WIDTH_VALUE.match(width):
+                        errors.append(f"{name}: {label} widths 含非法值 {width!r}（应如 30%）")
+        aligns = block.get("align")
+        if aligns is not None:
+            if not isinstance(aligns, list):
+                errors.append(f"{name}: {label} align 必须是数组")
+            else:
+                for align in aligns:
+                    if not isinstance(align, str) or align not in ALIGN_VALUES:
+                        errors.append(f"{name}: {label} align 含非法值 {align!r}")
+        for prop, val, ok in style_declarations(block.get("style")):
+            if not ok:
+                errors.append(f"{name}: {label} style 含不允许的声明 {prop}:{val}")
+
+    blocks = list(spec.get("top") or []) + list(spec.get("col1") or []) + list(spec.get("col2") or []) + list(spec.get("bottom") or [])
+    for block in blocks:
         if not isinstance(block, dict):
             errors.append(f"{name}: block 不是对象")
             continue
@@ -405,10 +532,41 @@ def validate_spec(spec: dict) -> tuple[list[str], list[str]]:
         if kind == "table":
             head = block.get("head") or []
             rows = block.get("rows") or []
-            if head and rows and any(len(row) != len(head) for row in rows):
+            if not isinstance(rows, list) or any(not isinstance(row, list) for row in rows):
+                errors.append(f"{name}: 表格 rows 必须是二维数组")
+            elif head and rows and any(len(row) != len(head) for row in rows):
                 errors.append(f"{name}: 表格行列不一致")
-        if kind == "figure" and not block.get("src"):
-            errors.append(f"{name}: figure 缺少 src")
+            check_structure(block, "table")
+        if kind == "figure":
+            if not block.get("src"):
+                errors.append(f"{name}: figure 缺少 src")
+            check_image("figure", block.get("src"))
+            height = block.get("height")
+            if height is not None and (not isinstance(height, str) or not HEIGHT_VALUE.match(height)):
+                errors.append(f"{name}: figure height 非法 {height!r}（应如 60mm）")
+        if kind == "sheet":
+            sheet_id = block.get("id")
+            if sheet_id is not None and (not isinstance(sheet_id, str) or not SHEET_ID.match(sheet_id)):
+                errors.append(f"{name}: sheet id 非法 {sheet_id!r}")
+            check_image("sheet portrait", block.get("portrait"))
+            for key in ("blank", "marks"):
+                value = block.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= COUNT_CAP):
+                    errors.append(f"{name}: sheet {key} 必须是 0–{COUNT_CAP} 的整数")
+            track = block.get("track")
+            if isinstance(track, dict):
+                for key in ("impair1", "impair2"):
+                    value = track.get(key)
+                    if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 60):
+                        errors.append(f"{name}: sheet track.{key} 必须是 1–60 的整数")
+            for item in list(block.get("left") or []) + list(block.get("right") or []) + list(block.get("bottom") or []):
+                if isinstance(item, dict) and isinstance(item.get("table"), dict):
+                    check_structure(item["table"], "sheet table")
+        if kind == "display":
+            check_structure(block, "display")
+    opener = spec.get("opener") or {}
+    if isinstance(opener, dict) and isinstance(opener.get("art"), dict):
+        check_image("opener art", opener["art"].get("src"))
     text = json.dumps(spec, ensure_ascii=False)
     if PLACEHOLDER.search(text):
         errors.append(f"{name}: 还有【】/TODO/待补 占位符")
@@ -527,7 +685,7 @@ def main() -> int:
         if not names["ok"]:
             errors.extend(f"名称门禁：{item}" for item in names["errors"])
     for spec in specs:
-        spec_errors, spec_warnings = validate_spec(spec)
+        spec_errors, spec_warnings = validate_spec(spec, root)
         errors.extend(spec_errors)
         warnings.extend(spec_warnings)
         warnings.extend(portrait_hints(root, spec))

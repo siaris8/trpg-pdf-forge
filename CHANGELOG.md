@@ -2,6 +2,21 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.1.3 — 2026-12-03
+
+**安全加固与轮询优化**（审计：`docs/audit/2026-12-03-security-review.md`）
+
+- `build-book.py`：`esc()` 转义引号；`widths/align/class/id/height/blank/marks/display.style` 白名单校验，非法报 ERROR；图片路径拒绝绝对/UNC/scheme 且必须存在、落在项目内。
+- `server/assets.mjs`：升级时 manifest key 经 `safeJoin` 校验，杜绝借 manifest 删除 `.trpg` 外文件。
+- `server/util.mjs`：`containedFileStat` realpath containment；`readJsonBody` 流式 1 MiB 限额；`displayName` 处理 Windows 设备名与结尾点/空格。
+- `server/roots.mjs`：`validatedWorkspace` 只认已知工作区；roots 文件内容不变不写盘；session 扫描 5 s 缓存。
+- 两套 routes：list 2 s TTL 缓存，mutation 后 bust。
+- `export-glossary.py` / `termlib.py`：CSV 公式前缀防护；`sheet_style.py` / `pregens.py`：prose 单元格强制字符串；`sheet-check.py`：网络/命令公式 ERROR、zip 炸弹（解压 >200 MB）ERROR。
+- `render-pdf.mjs`：CDP 改 `--remote-debugging-pipe`，渲染期间不再暴露本机调试端口。
+- `store.mjs` / `sheet-store.mjs`：load 时清理 1 h 前的 `.upload/*.part`。
+- 回收站列表返回占用字节并在 UI 显示；不自动删除。
+- 测试 107 项通过。
+
 ## 3.1.2 — 2026-12-01
 
 **信息卡：人像与两列字段**

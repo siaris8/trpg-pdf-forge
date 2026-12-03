@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
   clampText,
+  containedFileStat,
   displayName,
   ensureDir,
   exists,
@@ -18,6 +19,7 @@ import {
 import { buildSheetTask } from './sheet-prompt.mjs';
 import { resolveSheetRoot } from './config.mjs';
 import { ensureProjectAssets, writeManifest } from './assets.mjs';
+import { purgeStaleUploads } from './store.mjs';
 
 const ALLOWED_SOURCE = /\.(pdf|docx|md|txt|csv|xlsx)$/i;
 const MAX_SOURCE_BYTES = 50 * 1024 * 1024;
@@ -191,6 +193,7 @@ export async function loadSheetProject(root, id) {
   if (!safe.startsWith('sheet-')) throw httpError(400, '项目 ID 无效。');
   const dir = safeJoin(root, safe);
   await ensureProjectAssets(dir);
+  await purgeStaleUploads(dir);
   const state = await inspect(dir);
   return { ...state, dir };
 }
@@ -304,10 +307,7 @@ export async function findSheetRoot(roots, id) {
 }
 
 export async function sheetFileStat(dir, relative) {
-  const file = safeJoin(dir, relative);
-  const stat = await fs.lstat(file);
-  if (!stat.isFile() || stat.isSymbolicLink()) throw httpError(404, '文件不存在。');
-  return { file, size: stat.size };
+  return containedFileStat(dir, relative);
 }
 
 export { MAX_SOURCE_BYTES };

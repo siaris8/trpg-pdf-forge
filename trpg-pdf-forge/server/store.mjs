@@ -4,6 +4,7 @@ import path from 'node:path';
 import { deriveWorkflow, reviewGate, statusFromWorkflow } from './workflow.mjs';
 import {
   clampText,
+  containedFileStat,
   displayName,
   ensureDir,
   exists,
@@ -153,7 +154,30 @@ export async function loadProject(root, id) {
   const project = await readJson(path.join(dir, 'project.json'), null);
   if (!project) throw httpError(404, '找不到这个项目。');
   await ensureProjectAssets(dir);
+  await purgeStaleUploads(dir);
   return { project, dir };
+}
+
+/** Drop upload temporaries left behind by a crashed or cancelled transfer. */
+export async function purgeStaleUploads(dir) {
+  const uploadDir = path.join(dir, '.upload');
+  let entries;
+  try {
+    entries = await fs.readdir(uploadDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const cutoff = Date.now() - 3600_000;
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.part')) continue;
+    const file = path.join(uploadDir, entry.name);
+    try {
+      const stat = await fs.stat(file);
+      if (stat.mtimeMs < cutoff) await fs.rm(file, { force: true });
+    } catch {
+      // Already gone, or locked by a live transfer: leave it.
+    }
+  }
 }
 
 function layoutSummaryOf(report) {
@@ -570,10 +594,7 @@ export function projectFiles(dir) {
 }
 
 export async function projectFileStat(dir, relative) {
-  const file = safeJoin(dir, relative);
-  const stat = await fs.lstat(file);
-  if (!stat.isFile() || stat.isSymbolicLink()) throw httpError(404, '文件不存在。');
-  return { file, size: stat.size };
+  return containedFileStat(dir, relative);
 }
 
 export { projectDir, projectRelative, inspectFiles };

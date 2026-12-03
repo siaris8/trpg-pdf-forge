@@ -7,7 +7,7 @@ import {
   MAX_PDF_BYTES,
   resolveProjectsRoot,
 } from './config.mjs';
-import { resolveProjectRoots, samePath } from './roots.mjs';
+import { resolveProjectRoots, samePath, validatedWorkspace } from './roots.mjs';
 import { configureAssets } from './assets.mjs';
 import {
   assertUploadName,
@@ -27,6 +27,7 @@ import {
   exists,
   httpError,
   mimeFor,
+  readJsonBody,
   safeProjectId,
   serveError,
 } from './util.mjs';
@@ -46,17 +47,25 @@ function failure(error) {
   return json(body, status);
 }
 
+/** The panel polls every few seconds; serve repeats from a short-lived cache. */
+let listCache = { at: 0, key: '', value: null };
+
+function bustListCache() {
+  listCache = { at: 0, key: '', value: null };
+}
+
+const MUTATING_PATHS = new Set([
+  '/api/trpg-studio/projects',
+  '/api/trpg-studio/upload',
+  '/api/trpg-studio/finalize',
+  '/api/trpg-studio/action',
+  '/api/trpg-studio/delete',
+  '/api/trpg-studio/trash/restore',
+  '/api/trpg-studio/trash/purge',
+]);
+
 async function bodyJson(request) {
-  const length = Number(request.headers.get('content-length') || 0);
-  if (length > 1024 * 1024) throw httpError(413, '请求内容过大。');
-  const text = await request.text();
-  if (text.length > 1024 * 1024) throw httpError(413, '请求内容过大。');
-  try {
-    const value = JSON.parse(text || '{}');
-    return value && typeof value === 'object' ? value : {};
-  } catch {
-    throw httpError(400, '请求不是有效的 JSON。');
-  }
+  return readJsonBody(request);
 }
 
 function requireProjectId(value) {
@@ -73,7 +82,7 @@ function workspaceOf(request) {
 }
 
 function root(ctx, workspace) {
-  return resolveProjectsRoot(ctx, workspace);
+  return validatedWorkspace(ctx, workspace).then((safe) => resolveProjectsRoot(ctx, safe));
 }
 
 async function knownRoots(ctx, workspace) {
@@ -97,7 +106,7 @@ async function knownRoot(ctx, value) {
 
 async function info(ctx, assetsDir, version, request) {
   const workspace = workspaceOf(request);
-  const current = root(ctx, workspace);
+  const current = await root(ctx, workspace);
   const roots = await knownRoots(ctx, workspace);
   return json({
     ok: true,
@@ -114,7 +123,7 @@ async function info(ctx, assetsDir, version, request) {
 
 async function create(ctx, assetsDir, request) {
   const input = await bodyJson(request);
-  const project = await createProject(root(ctx, workspaceOf(request)), assetsDir, input);
+  const project = await createProject(await root(ctx, workspaceOf(request)), assetsDir, input);
   return json({ ok: true, project });
 }
 
@@ -163,8 +172,13 @@ async function finalize(ctx, request) {
 async function list(ctx, assetsDir, request) {
   const workspace = workspaceOf(request);
   const roots = await knownRoots(ctx, workspace);
+  const key = roots.join('|');
+  const now = Date.now();
+  if (listCache.value && listCache.key === key && now - listCache.at < 2000) return json(listCache.value);
   const projects = await listAllProjects(roots, assetsDir);
-  return json({ ok: true, root: root(ctx, workspace), roots, projects });
+  const value = { ok: true, root: await root(ctx, workspace), roots, projects };
+  listCache = { at: now, key, value };
+  return json(value);
 }
 
 async function action(ctx, request) {
@@ -332,8 +346,12 @@ export function installRoutes(ctx, options) {
     },
   ];
   for (const handler of handlers) {
+    const run = (request) => handler.fetch(request).then((response) => {
+      if (MUTATING_PATHS.has(handler.path) && response.status < 400) bustListCache();
+      return response;
+    });
     ctx.effect(
-      () => ctx.connection.fetch.register(handler),
+      () => ctx.connection.fetch.register({ ...handler, fetch: run }),
       `trpg-studio: exact route ${handler.path}`,
     );
   }

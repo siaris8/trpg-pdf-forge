@@ -127,10 +127,37 @@ export async function listTrash(root, kind = 'project') {
       id: String(meta.id || ''),
       title: String(meta.title || meta.id || ''),
       deletedAt: String(meta.deletedAt || ''),
+      bytes: await dirBytes(path.join(trashRoot, entry.name)),
     });
   }
   rows.sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
   return rows;
+}
+
+/** On-disk size of one trashed project, for the retention notice in the UI. */
+async function dirBytes(dir) {
+  let total = 0;
+  const walk = async (current) => {
+    let entries;
+    try {
+      entries = await fs.readdir(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const file = path.join(current, entry.name);
+      if (entry.isDirectory()) await walk(file);
+      else if (entry.isFile()) {
+        try {
+          total += (await fs.stat(file)).size;
+        } catch {
+          // Vanished mid-walk; ignore.
+        }
+      }
+    }
+  };
+  await walk(dir);
+  return total;
 }
 
 /** Restore one trashed project back to its original root. */

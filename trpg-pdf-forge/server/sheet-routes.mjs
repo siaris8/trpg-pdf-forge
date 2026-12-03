@@ -2,7 +2,7 @@ import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { resolveSheetRoot } from './config.mjs';
-import { resolveSheetRoots, samePath } from './roots.mjs';
+import { resolveSheetRoots, samePath, validatedWorkspace } from './roots.mjs';
 import { configureAssets } from './assets.mjs';
 import {
   createSheetProject,
@@ -17,7 +17,7 @@ import {
   writeSheetReview,
 } from './sheet-store.mjs';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash.mjs';
-import { exists, httpError, mimeFor, safeProjectId, serveError } from './util.mjs';
+import { exists, httpError, mimeFor, readJsonBody, safeProjectId, serveError } from './util.mjs';
 
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), {
@@ -31,17 +31,25 @@ function failure(error) {
   return json(body, status);
 }
 
+/** The panel polls every few seconds; serve repeats from a short-lived cache. */
+let listCache = { at: 0, key: '', value: null };
+
+function bustListCache() {
+  listCache = { at: 0, key: '', value: null };
+}
+
+const MUTATING_PATHS = new Set([
+  '/api/trpg-sheets/projects',
+  '/api/trpg-sheets/upload',
+  '/api/trpg-sheets/finalize',
+  '/api/trpg-sheets/action',
+  '/api/trpg-sheets/delete',
+  '/api/trpg-sheets/trash/restore',
+  '/api/trpg-sheets/trash/purge',
+]);
+
 async function bodyJson(request) {
-  const length = Number(request.headers.get('content-length') || 0);
-  if (length > 1024 * 1024) throw httpError(413, '请求内容过大。');
-  const text = await request.text();
-  if (text.length > 1024 * 1024) throw httpError(413, '请求内容过大。');
-  try {
-    const value = JSON.parse(text || '{}');
-    return value && typeof value === 'object' ? value : {};
-  } catch {
-    throw httpError(400, '请求不是有效的 JSON。');
-  }
+  return readJsonBody(request);
 }
 
 function requireProjectId(value) {
@@ -60,7 +68,7 @@ function workspaceOf(request) {
 }
 
 function root(ctx, workspace) {
-  return resolveSheetRoot(ctx, workspace);
+  return validatedWorkspace(ctx, workspace).then((safe) => resolveSheetRoot(ctx, safe));
 }
 
 async function knownRoots(ctx, workspace) {
@@ -82,7 +90,7 @@ async function knownRoot(ctx, value) {
 
 async function info(ctx, assetsDir, version, request) {
   const workspace = workspaceOf(request);
-  const current = root(ctx, workspace);
+  const current = await root(ctx, workspace);
   const roots = await knownRoots(ctx, workspace);
   return json({
     ok: true,
@@ -97,7 +105,7 @@ async function info(ctx, assetsDir, version, request) {
 
 async function create(ctx, assetsDir, request) {
   const input = await bodyJson(request);
-  const project = await createSheetProject(root(ctx, workspaceOf(request)), assetsDir, input);
+  const project = await createSheetProject(await root(ctx, workspaceOf(request)), assetsDir, input);
   return json({ ok: true, project });
 }
 
@@ -120,7 +128,12 @@ async function finalize(ctx, request) {
 async function list(ctx, request) {
   const workspace = workspaceOf(request);
   const roots = await knownRoots(ctx, workspace);
-  return json({ ok: true, root: root(ctx, workspace), roots, projects: await listAllSheetProjects(roots) });
+  const key = roots.join('|');
+  const now = Date.now();
+  if (listCache.value && listCache.key === key && now - listCache.at < 2000) return json(listCache.value);
+  const value = { ok: true, root: await root(ctx, workspace), roots, projects: await listAllSheetProjects(roots) };
+  listCache = { at: now, key, value };
+  return json(value);
 }
 
 async function action(ctx, request) {
@@ -223,8 +236,12 @@ export function installSheetRoutes(ctx, options) {
     { path: '/api/trpg-sheets/demo', methods: ['GET'], requestBody: 'buffered', fetch: (request) => demo(assetsDir, request).catch(failure) },
   ];
   for (const handler of handlers) {
+    const run = (request) => handler.fetch(request).then((response) => {
+      if (MUTATING_PATHS.has(handler.path) && response.status < 400) bustListCache();
+      return response;
+    });
     ctx.effect(
-      () => ctx.connection.fetch.register(handler),
+      () => ctx.connection.fetch.register({ ...handler, fetch: run }),
       `trpg-sheets: exact route ${handler.path}`,
     );
   }

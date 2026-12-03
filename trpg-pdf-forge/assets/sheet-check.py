@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 from reportpath import display
+from sheet_style import is_dangerous_formula
 
 from openpyxl import load_workbook
 
@@ -206,6 +208,35 @@ def inspect_pregens(root: Path) -> dict:
 
 def inspect(path: Path, plan_path: Path) -> dict:
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig")) if plan_path.exists() else {}
+    # A crafted xlsx can expand to gigabytes; refuse before openpyxl allocates.
+    if path.suffix.lower() in (".xlsx", ".xlsm"):
+        try:
+            with zipfile.ZipFile(path) as archive:
+                expanded = sum(info.file_size for info in archive.infolist())
+        except zipfile.BadZipFile:
+            expanded = 0
+        if expanded > 200 * 1024 * 1024:
+            return {
+                "ok": False,
+                "layoutVersion": LAYOUT_VERSION,
+                "layoutScore": 0,
+                "layoutIssues": [],
+                "layout": {},
+                "file": display(path),
+                "sheets": [],
+                "formulas": 0,
+                "formulaOptional": True,
+                "formulaItems": [],
+                "namedRanges": [],
+                "dataValidations": 0,
+                "steps": 0,
+                "resources": 0,
+                "fullCalcOnLoad": False,
+                "calculated": False,
+                "calculationNote": "openpyxl 不计算公式；Excel/WPS 打开时由 fullCalcOnLoad 重算。",
+                "ambiguities": [],
+                "errors": [f"xlsx 解压后 {expanded} 字节，超过 200 MB 上限（疑似 zip 炸弹）"],
+            }
     wb = load_workbook(path, data_only=False)
     sheets = wb.sheetnames
     formulas: list[dict] = []
@@ -233,6 +264,9 @@ def inspect(path: Path, plan_path: Path) -> dict:
     bad_formulas = [item for item in formulas if "#REF!" in item["formula"] or "#VALUE!" in item["formula"]]
     if bad_formulas:
         errors.append(f"公式包含错误引用：{len(bad_formulas)} 个")
+    dangerous = [item for item in formulas if is_dangerous_formula(item["formula"])]
+    if dangerous:
+        errors.append(f"公式含网络/命令执行函数（HYPERLINK/WEBSERVICE 等）：{len(dangerous)} 个")
     if formulas and getattr(wb.calculation, "fullCalcOnLoad", False) is not True:
         errors.append("有公式，但 workbook.calculation.fullCalcOnLoad 未设置为 True")
     if path.suffix.lower() != ".xlsx":

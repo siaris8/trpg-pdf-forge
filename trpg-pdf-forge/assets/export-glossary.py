@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from reportpath import display
+from termlib import csv_safe
 
 HEADERS = ["source", "target", "category", "notes", "locked"]
 EMPTY_CATEGORY = "未分类"
@@ -89,10 +90,12 @@ def main() -> int:
         print(f"术语表读取失败：{error}", file=sys.stderr)
         return 2
     args.csv.parent.mkdir(parents=True, exist_ok=True)
+    safe_rows = [{name: csv_safe(row[name]) for name in HEADERS} for row in rows]
+    guarded = sum(1 for row in safe_rows for name in HEADERS if row[name].startswith("'"))
     with args.csv.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=HEADERS)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(safe_rows)
     write_markdown(rows, args.md, source)
     result = {
         "ok": True,
@@ -102,6 +105,7 @@ def main() -> int:
         "entries": len(rows),
         "categories": len({row["category"] or EMPTY_CATEGORY for row in rows}),
         "locked": sum(1 for row in rows if row["locked"] == "1"),
+        "formulaGuarded": guarded,
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
