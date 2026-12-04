@@ -435,6 +435,22 @@ def main() -> int:
     temp = args.out.with_suffix(args.out.suffix + ".tmp")
     write_json(temp, result)
     temp.replace(args.out)
+    # A plain-text companion lets batches read prose instead of page images.
+    text_path = args.out.parent / "source.txt"
+    try:
+        try:
+            import pymupdf
+        except ImportError:  # pragma: no cover
+            import fitz as pymupdf  # type: ignore
+        document = pymupdf.open(args.pdf)
+        chunks = []
+        for number in range(1, len(document) + 1):
+            page_text = document[number - 1].get_text("text").strip()
+            chunks.append(f"===== PAGE {number} =====\n{page_text or '(no text layer)'}\n")
+        document.close()
+        text_path.write_text("\n".join(chunks), encoding="utf-8")
+    except Exception as error:  # noqa: BLE001
+        print(f"WARN source.txt 未生成：{error}", file=sys.stderr)
     print(f"OK：{len(result['pages'])} 页，表候选 {len(table_candidates)}，图片 {len(image_entries)} → {args.out}")
     return 0
 

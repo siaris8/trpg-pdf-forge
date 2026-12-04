@@ -30,6 +30,7 @@ async function fixture() {
     [1, 'Chapter Three', 100],
   ]), 'utf8');
   await fs.mkdir(path.join(dir, 'work'), { recursive: true });
+  await fs.writeFile(path.join(dir, 'work', 'source.txt'), Array.from({ length: 20 }, (_, i) => `===== PAGE ${i + 1} =====\nSource prose for page ${i + 1}.\n`).join('\n'), 'utf8');
   await fs.writeFile(path.join(dir, 'work', 'source-map.json'), JSON.stringify({
     pages: Array.from({ length: 120 }, (_, index) => ({ page: index + 1, title: '' })),
     tableCandidates: [{ page: 10, kind: 'table', rows: 3, columns: 2 }],
@@ -106,6 +107,13 @@ test('batch brief lists source pages, tables and commands', async () => {
     const proofBrief = await fs.readFile(path.join(dir, 'work', 'batches', 'b00', 'PROOF-BRIEF.md'), 'utf8');
     assert.match(proofBrief, /proof\.py init/);
     assert.match(proofBrief, /omissions/);
+    const excerpt = await fs.readFile(path.join(dir, 'work', 'batches', 'b00', 'SOURCE.txt'), 'utf8');
+    assert.match(excerpt, /===== PAGE 1 =====/);
+    assert.match(excerpt, /===== PAGE 12 =====/);
+    assert.ok(!excerpt.includes('===== PAGE 13 ====='), 'excerpt leaked other batches');
+    assert.match(brief, /SOURCE\.txt/);
+    assert.match(brief, /--dpi 110/);
+    assert.match(proofBrief, /SOURCE\.txt/);
     assert.match(brief, /结构清单：未全量审计/);
     assert.match(brief, /表格候选（未审计）/);
 

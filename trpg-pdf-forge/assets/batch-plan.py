@@ -160,12 +160,53 @@ def source_title_map(source_map: dict) -> dict[int, str]:
     return rows
 
 
+def write_source_excerpt(root: Path, batch: dict, pages: list[int]) -> Path | None:
+    """Per-batch prose excerpt so translators read text, not page images."""
+    target = root / "work" / "batches" / batch["id"] / "SOURCE.txt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = ""
+    full = root / "work" / "source.txt"
+    if full.exists():
+        current = None
+        kept = []
+        for line in full.read_text(encoding="utf-8").splitlines():
+            marker = re.match(r"^===== PAGE (\d+) =====$", line)
+            if marker:
+                current = int(marker.group(1))
+                if pages[0] <= current <= pages[1]:
+                    kept.append(line)
+                continue
+            if current is not None and pages[0] <= current <= pages[1]:
+                kept.append(line)
+        text = "\n".join(kept).strip()
+    if not text:
+        try:
+            try:
+                import pymupdf
+            except ImportError:  # pragma: no cover
+                import fitz as pymupdf  # type: ignore
+            document = pymupdf.open(root / "source" / "source.pdf")
+            parts = []
+            for number in range(pages[0], min(pages[1], len(document)) + 1):
+                page_text = document[number - 1].get_text("text").strip()
+                parts.append(f"===== PAGE {number} =====\n{page_text or '(no text layer)'}")
+            document.close()
+            text = "\n\n".join(parts)
+        except Exception:  # noqa: BLE001
+            text = ""
+    if not text:
+        return None
+    target.write_text(text + "\n", encoding="utf-8")
+    return target
+
+
 def write_brief(root: Path, batch: dict, plan: dict, sources: dict[str, list[int]], source_map: dict) -> Path:
     pages = batch["pages"]
     page_set = set(range(pages[0], pages[1] + 1))
     covered = len(page_set & {number for values in sources.values() for number in values})
     target = root / "work" / "batches" / batch["id"] / "BRIEF.md"
     target.parent.mkdir(parents=True, exist_ok=True)
+    excerpt = write_source_excerpt(root, batch, pages)
 
     titles = source_title_map(source_map)
     toc_lines = [
@@ -233,6 +274,7 @@ def write_brief(root: Path, batch: dict, plan: dict, sources: dict[str, list[int
 - 类型：{batch.get('kind', 'chapter')}
 - 书名：{read_json(root / 'work' / 'TITLE.json', {}).get('titleZh') or '待核验'}
 - 结构清单：{'全量已审计' if trusted else '未全量审计'}
+- 源文摘录：{f'`work/batches/{batch["id"]}/SOURCE.txt`（正文先读它，不要通读整本 source.txt）' if excerpt else '（无文字层：渲染源页识读）'}
 
 ## 目录切片
 
@@ -259,8 +301,8 @@ def write_brief(root: Path, batch: dict, plan: dict, sources: dict[str, list[int
 # 0) 若上面显示“未审计”，先补全量结构清单
 {audit_command}
 
-# 1) 渲染本批源页（供识读）
-node .trpg/run-python.mjs .trpg/render-pages.py source/source.pdf work/src/{batch['id']} --pages {pages[0]}-{pages[1]} --dpi 150
+# 1) 仅当表格/图文/文本缺失时渲染本批源页（阅读分辨率）
+node .trpg/run-python.mjs .trpg/render-pages.py source/source.pdf work/src/{batch['id']} --pages {pages[0]}-{pages[1]} --dpi 110
 
 # 2) 翻译后校验并构建本批
 node .trpg/run-python.mjs .trpg/build-book.py --batch {batch['id']} --out book/batches/{batch['id']}.html
@@ -285,7 +327,7 @@ node .trpg/run-python.mjs .trpg/batch-check.py --batch {batch['id']}
 
 - 源页：{pages[0]}–{pages[1]}
 - 页 JSON：{', '.join(page_files) if page_files else '（还没有，先翻译）'}
-- 源文本：`work/source.txt`（如存在）；源页图只在表格/图文/文本缺失时看
+- 源文本：`work/batches/{batch['id']}/SOURCE.txt`（本批摘录）；源页图只在表格/图文/文本缺失时看
 - 上下文边界：只读本文件、源文本、页 JSON、glossary；不要读 `build-book.py` / `proof.py` / TASK / 完整规则，也不要探索目录。每批目标 ≤12 次工具调用、0–2 张图。
 
 ## 1. 初始化 PROOF

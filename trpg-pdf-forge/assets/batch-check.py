@@ -190,6 +190,9 @@ def main() -> int:
         failed = failed or not check["ok"]
         all_errors.extend(errors)
 
+    if failed:
+        print("提示：按 ERROR 消息修页 JSON/产物；插件脚本为黑盒，不要读 .trpg 源码。")
+
     progress = compute_progress(plan, sources, root)
     write_json(progress_path, progress)
     write_json(root / "work" / "FORMAT-QA.json", {

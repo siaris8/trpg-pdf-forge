@@ -4,6 +4,8 @@
 
 这份文件是完整工作流；阶段总览见 `WORKFLOW.md`，项目路径、当前阶段和门禁在 `TASK.md`。两者冲突时，以 `TASK.md` 的当前阶段限制为准。
 
+> **参考文件，按需查章节。** 批次翻译/校对只读 `WORKFLOW.md` + `STYLE-MINI.md` + `PAGE-SCHEMA.md` + 本批 BRIEF/PROOF-BRIEF/SOURCE.txt；遇到字体、表格、书签、图片等具体问题再读本文件对应章节，不要整文件通读（省 token）。
+
 ## 0. 不可违反的规则
 
 1. **首轮只做预览页和难页。** 没有 `REVIEW.json` 的 `approve`，绝不翻译全篇、绝不生成 `out/book.pdf`。

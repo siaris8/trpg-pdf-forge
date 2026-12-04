@@ -2,6 +2,19 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.2.0 — 2026-12-04
+
+**模型 token 成本优化**（测量与清单：`docs/audit/2026-12-04-token-cost.md`）
+
+- 实测：主会话中位上下文 321k/峰值 550k；read 结果 239k 字符中约 150k 是插件源码；60 次页图阅读；开工必读 45 KB。
+- `source-map.py` 同步写 `work/source.txt`（页标记）；`batch-plan.py brief` 生成 `work/batches/<id>/SOURCE.txt` 本批摘录，BRIEF/PROOF-BRIEF 指向摘录。
+- 阅读渲染 `--dpi 150 → 110`（图像像素约 0.54×）。
+- 必读收缩：WORKFLOW + STYLE-MINI + PAGE-SCHEMA（全篇再加 TABLE-GUIDE + BOOKMARKS）；INSTRUCTIONS/STYLE/PIPELINE 改为按需查章节。
+- 黑盒规则进 TASK/COMMON/BATCH-PROTOCOL/WORKFLOW：报错按消息修页 JSON/产物，禁止通读 `.trpg` 源码；build-book/batch-check 失败输出加上限与提示 footer。
+- 上下文纪律：每批新 subagent、主会话只留 CHECK-SUMMARY 一行、接近 120k token 先 /compact 或新开会话按 progress.json 续批；auto 提示支持已有进度直接续跑。
+- `TASK_VERSION 10 → 11`（旧项目 UI 提示刷新任务书）。
+- 门禁强度不变；测试 107 项通过。
+
 ## 3.1.3 — 2026-12-03
 
 **安全加固与轮询优化**（审计：`docs/audit/2026-12-03-security-review.md`）

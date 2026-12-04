@@ -21,7 +21,7 @@ function python(args, cwd) {
 
 function approvedFiles(progress) {
   return {
-    source: true, taskVersion: 10,
+    source: true, taskVersion: 11,
     previewPdf: true, previewPng: true, hardPdf: true, hardPng: true, contact: true,
     pass1PreviewQa: { ok: true, type3: 0 }, pass1HardQa: { ok: true, type3: 0 },
     report: true, imageCheck: { ok: true }, tablePlan: { ok: true },

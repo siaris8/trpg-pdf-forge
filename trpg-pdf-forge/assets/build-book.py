@@ -731,9 +731,12 @@ def main() -> int:
             warnings.extend(term_audit["warnings"])
 
     if errors:
-        for error in errors[:30]:
+        for error in errors[:12]:
             print(f"ERROR {error}", file=sys.stderr)
+        if len(errors) > 12:
+            print(f"ERROR …另有 {len(errors) - 12} 个错误，见上方同类消息", file=sys.stderr)
         print(f"校验失败：{len(errors)} 个错误", file=sys.stderr)
+        print("提示：错误指向页 JSON/产物，按消息与 PAGE-SCHEMA.md 修；插件脚本为黑盒，不要读源码。", file=sys.stderr)
         return 1
     if args.check:
         for warning in warnings:

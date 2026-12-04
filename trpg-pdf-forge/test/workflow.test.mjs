@@ -3,7 +3,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { deriveWorkflow, reviewGate } from '../server/workflow.mjs';
 
-const source = { source: true, taskVersion: 10 };
+const source = { source: true, taskVersion: 11 };
 const pass1 = {
   ...source,
   previewPdf: true, previewPng: true, hardPdf: true, hardPng: true, contact: true,
@@ -121,6 +121,12 @@ test('batch prompts stay scoped to the current batch', async () => {
   assert.match(prompts.auto, /build-book\.py --all/);
   assert.match(prompts.auto, /不要每批等用户输入/);
   assert.match(prompts.auto, /PROOF-BRIEF/);
+  assert.match(prompts.auto, /SOURCE\.txt/);
+  assert.match(prompts.auto, /--dpi 110/);
+  assert.match(prompts.auto, /黑盒/);
+  assert.match(prompts.auto, /120k/);
+  assert.match(prompts.batch, /SOURCE\.txt/);
+  assert.match(prompts.proof, /SOURCE\.txt/);
   assert.match(prompts.proof, /PROOF-BRIEF/);
   assert.ok(!prompts.auto.includes('354'));
   assert.ok(!prompts.auto.includes('1-120'));
@@ -135,7 +141,7 @@ test('task briefs stay scoped to their phase', async () => {
   const dir = path.join('C:', 'tmp', 'trpg-task-test');
   const project = { title: '任务测试', source: { path: 'source/source.pdf' }, options: {} };
   const p1 = buildTask(project, dir, 'pass1');
-  assert.match(p1, /TASK_VERSION: 10/);
+  assert.match(p1, /TASK_VERSION: 11/);
   assert.match(p1, /preview-qa\.json/);
   assert.match(p1, /layout-check\.py/);
   assert.ok(!p1.includes('merge-pdf.py'));

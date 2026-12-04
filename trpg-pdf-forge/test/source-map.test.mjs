@@ -57,6 +57,10 @@ test('source-map detects a table, a page scan and page kinds', async () => {
     assert.equal(pages.get(2).kind, 'scan');
     assert.equal(pages.get(2).scan, true);
     assert.equal(pages.get(3).kind, 'text');
+    const text = await fs.readFile(path.join(dir, 'work', 'source.txt'), 'utf8');
+    assert.match(text, /===== PAGE 1 =====/);
+    assert.match(text, /===== PAGE 3 =====/);
+    assert.ok(!text.includes('===== PAGE 4 ====='));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
