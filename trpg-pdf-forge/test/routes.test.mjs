@@ -215,6 +215,41 @@ test('chunked JSON bodies are capped while streaming', async () => {
   }
 });
 
+test('issues endpoint explains advisories and supports accept/unaccept', async () => {
+  const env = await setup();
+  try {
+    const created = await (await env.call('/api/trpg-studio/projects', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: '问题面板', glossaryMode: 'blank' }),
+    })).json();
+    const projectId = created.project.id;
+    const dir = path.join(env.root, projectId);
+    await fs.mkdir(path.join(dir, 'out'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'out', 'LAYOUT.json'), JSON.stringify({
+      summary: { strong: 1, mild: 0 },
+      pages: [{ page: 3, level: 'strong', fill: 0.35, reason: '页底大块空白', source: 'preview.pdf' }],
+    }), 'utf8');
+    const first = await (await env.call(`/api/trpg-studio/issues?projectId=${projectId}`)).json();
+    assert.equal(first.advisories.length, 1);
+    assert.match(first.advisories[0].explain, /留白/);
+    const key = first.advisories[0].key;
+    assert.equal((await env.call('/api/trpg-studio/issues/accept', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, key }),
+    })).status, 200);
+    const second = await (await env.call(`/api/trpg-studio/issues?projectId=${projectId}`)).json();
+    assert.equal(second.advisories.length, 0);
+    assert.equal(second.accepted.length, 1);
+    assert.equal((await env.call('/api/trpg-studio/issues/unaccept', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, key }),
+    })).status, 200);
+    const third = await (await env.call(`/api/trpg-studio/issues?projectId=${projectId}`)).json();
+    assert.equal(third.advisories.length, 1);
+  } finally {
+    await env.cleanup();
+  }
+});
+
 test('aggregates and deletes projects that live in another workspace', async () => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'trpg-routes-multi-'));
   const profile = path.join(base, 'profile');

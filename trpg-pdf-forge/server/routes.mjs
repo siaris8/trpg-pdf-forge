@@ -23,6 +23,8 @@ import {
   writeReview,
 } from './store.mjs';
 import { listTrash, purgeTrash, restoreTrash, trashProject } from './trash.mjs';
+import { deriveWorkflow } from './workflow.mjs';
+import { acceptIssue, collectIssues, unacceptIssue } from './issues.mjs';
 import {
   exists,
   httpError,
@@ -213,6 +215,29 @@ async function file(ctx, request) {
   return new Response(stream, { status: 200, headers });
 }
 
+async function issues(ctx, request) {
+  const url = new URL(request.url);
+  const projectId = requireProjectId(url.searchParams.get('projectId'));
+  const { project, dir } = await loadProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
+  const files = await inspectFiles(dir);
+  const workflow = deriveWorkflow(project, files);
+  return json(await collectIssues(dir, project, files, workflow));
+}
+
+async function issueAccept(ctx, request) {
+  const input = await bodyJson(request);
+  const projectId = requireProjectId(input.projectId);
+  const { dir } = await loadProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
+  return json(await acceptIssue(dir, input.key, input.note));
+}
+
+async function issueUnaccept(ctx, request) {
+  const input = await bodyJson(request);
+  const projectId = requireProjectId(input.projectId);
+  const { dir } = await loadProject(await rootOf(ctx, projectId, workspaceOf(request)), projectId);
+  return json(await unacceptIssue(dir, input.key));
+}
+
 async function demo(assetsDir, request) {
   const url = new URL(request.url);
   const name = path.basename(url.searchParams.get('name') || '');
@@ -337,6 +362,24 @@ export function installRoutes(ctx, options) {
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: (request) => file(ctx, request).catch(failure),
+    },
+    {
+      path: '/api/trpg-studio/issues',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: (request) => issues(ctx, request).catch(failure),
+    },
+    {
+      path: '/api/trpg-studio/issues/accept',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: (request) => issueAccept(ctx, request).catch(failure),
+    },
+    {
+      path: '/api/trpg-studio/issues/unaccept',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: (request) => issueUnaccept(ctx, request).catch(failure),
     },
     {
       path: '/api/trpg-studio/demo',

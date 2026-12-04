@@ -2,6 +2,16 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.3.0 — 2026-12-04
+
+**问题面板：把“请查看 QA.json”变成可操作选项**
+
+- 新增 `server/issues.mjs` 与路由 `GET /api/trpg-studio/issues`、`POST /issues/accept`、`POST /issues/unaccept`。
+- 阻断项来自 workflow 门禁，附**人话解释**、**检查明细**（Type3 字体名与页码、未嵌入数、书签/图片/术语/占位符摘要）与**针对性修复指令**（一键复制给 Agent）。
+- 建议项来自 LAYOUT.json 偏空页与 FORMAT-QA 形状提示：可“接受现状”（写入 `work/ISSUE-ACCEPT.json`，可撤销），接受只静音提示、不放宽门禁。
+- Client 新增 IssuesPanel（工作流卡下方）：解释/收起、复制修复指令、接受/撤销、已接受分组；移除“排版检查未通过，请查看 QA.json”空提示与旧偏空列表。
+- 测试 109 项通过（issues 单元 + 路由 accept/unaccept 往返）。
+
 ## 3.2.0 — 2026-12-04
 
 **模型 token 成本优化**（测量与清单：`docs/audit/2026-12-04-token-cost.md`）

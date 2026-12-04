@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const NS = 'trpg-studio';
     const API = '/api/trpg-studio';
     const SHEET_API = '/api/trpg-sheets';
-    const FALLBACK_VERSION = '3.2.0';
+    const FALLBACK_VERSION = '3.3.0';
     const MAX_PDF = 150 * 1024 * 1024;
 
     const zh = {
@@ -159,6 +159,20 @@ window.__ModuleLoader__.load({
       changeNeeded: '请先写修改意见。',
       type3Warning: 'PDF 仍有 Type3 字体，请让 Agent 换回静态宋体/雅黑后重新导出。',
       qaFailed: '排版检查未通过，请查看 QA.json 让 Agent 修复。',
+      issuesTitle: '检查问题与选项',
+      issuesBlocker: '阻断',
+      issuesAdvisory: '建议',
+      issuesAccepted: '已接受现状',
+      issuesExplain: '解释',
+      issuesHide: '收起',
+      issuesFixCopy: '复制修复指令',
+      issuesAccept: '接受现状',
+      issuesUnaccept: '撤销接受',
+      issuesDetail: '检查明细',
+      issuesEmpty: '当前没有待处理问题。',
+      issuesAcceptedHint: '接受只影响提示，不会放宽门禁；阻断项必须修复。',
+      issueAccepted: '已接受该提示',
+      issueUnaccepted: '已撤销接受',
       approvedHint: '预览页和难页已通过。复制一次“开始全篇”，Agent 自动分批做完。',
       pass1Hint: '先看两页。通过后才会进入全篇。',
       reviewNote: '修改意见会写进 REVIEW.json，Agent 只重做两页。',
@@ -419,6 +433,20 @@ window.__ModuleLoader__.load({
       changeNeeded: 'Write a change request first.',
       type3Warning: 'The PDF still contains Type3 fonts. Ask the agent to switch to static SimSun/YaHei and re-export.',
       qaFailed: 'The layout check did not pass. Ask the agent to read QA.json and fix it.',
+      issuesTitle: 'Check issues & options',
+      issuesBlocker: 'Blocker',
+      issuesAdvisory: 'Advisory',
+      issuesAccepted: 'Accepted as-is',
+      issuesExplain: 'Explain',
+      issuesHide: 'Collapse',
+      issuesFixCopy: 'Copy fix prompt',
+      issuesAccept: 'Accept as-is',
+      issuesUnaccept: 'Undo accept',
+      issuesDetail: 'Check detail',
+      issuesEmpty: 'No open issues.',
+      issuesAcceptedHint: 'Accepting only silences advisories; gates are not relaxed. Blockers must be fixed.',
+      issueAccepted: 'Advisory accepted',
+      issueUnaccepted: 'Accept undone',
       approvedHint: 'The two pages are approved. Copy the auto-batch brief once; the agent finishes the book.',
       pass1Hint: 'Review the two pages first. The full book unlocks after approval.',
       reviewNote: 'Your note goes into REVIEW.json; the agent only redoes the two pages.',
@@ -773,6 +801,15 @@ window.__ModuleLoader__.load({
       .trpg-workflow-issues { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
       .trpg-workflow-issues li { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, #888); }
       .trpg-workflow-issues li::before { content: '·'; margin-right: 5px; color: var(--dsw-alias-state-error-primary, #c62828); }
+      .trpg-issue { border: 1px solid var(--dsw-alias-border-secondary, #e4ddd0); border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: var(--dsw-alias-fill-secondary, #fbf7ef); }
+      .trpg-issue-head { display: flex; align-items: flex-start; gap: 8px; }
+      .trpg-issue-title { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600; word-break: break-all; }
+      .trpg-issue-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+      .trpg-issue-body { margin-top: 6px; font-size: 11.5px; line-height: 1.65; color: var(--dsw-alias-label-secondary, #555); }
+      .trpg-issue-body pre { white-space: pre-wrap; font-size: 10.5px; line-height: 1.5; margin: 6px 0 0; max-height: 200px; overflow: auto; background: var(--dsw-alias-fill-tertiary, #f3ede2); border-radius: 6px; padding: 6px 8px; }
+      .trpg-issue-badge { flex: none; font-size: 10px; padding: 1px 6px; border-radius: 999px; margin-top: 1px; }
+      .trpg-issue-badge.blocker { background: var(--dsw-alias-state-error-primary, #c62828); color: #fff; }
+      .trpg-issue-badge.advisory { background: var(--dsw-alias-state-warning-primary, #b08a3e); color: #fff; }
       .trpg-preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .trpg-preview-note {
         display: flex; gap: 7px; align-items: flex-start;
@@ -1099,13 +1136,36 @@ window.__ModuleLoader__.load({
         }
       }, []);
 
+      const [issues, setIssues] = useState(null);
+      const selectedIdRef = useRef(null);
+
+      const loadIssues = useCallback(async (projectId) => {
+        if (!projectId) {
+          setIssues(null);
+          return;
+        }
+        try {
+          setIssues(await api(`/issues?projectId=${encodeURIComponent(projectId)}`));
+        } catch {
+          setIssues(null);
+        }
+      }, []);
+
       useEffect(() => {
         load();
         const timer = setInterval(() => {
-          if (document.visibilityState === 'visible') load(true);
+          if (document.visibilityState === 'visible') {
+            load(true);
+            loadIssues(selectedIdRef.current);
+          }
         }, 4000);
         return () => clearInterval(timer);
-      }, [load]);
+      }, [load, loadIssues]);
+
+      useEffect(() => {
+        selectedIdRef.current = selected?.id || null;
+        loadIssues(selected?.id || null);
+      }, [selected?.id, loadIssues]);
 
       const copyPrompt = useCallback(async (text, closeAfter = true) => {
         if (!text) return;
@@ -1276,6 +1336,34 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const acceptIssue = async (key) => {
+        if (!selected || busy) return;
+        setBusy(true);
+        try {
+          await api('/issues/accept', { method: 'POST', body: JSON.stringify({ projectId: selected.id, key }) });
+          await loadIssues(selected.id);
+          notify(t('issueAccepted'));
+        } catch (cause) {
+          setError(cause.message || String(cause));
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const unacceptIssue = async (key) => {
+        if (!selected || busy) return;
+        setBusy(true);
+        try {
+          await api('/issues/unaccept', { method: 'POST', body: JSON.stringify({ projectId: selected.id, key }) });
+          await loadIssues(selected.id);
+          notify(t('issueUnaccepted'));
+        } catch (cause) {
+          setError(cause.message || String(cause));
+        } finally {
+          setBusy(false);
+        }
+      };
+
       const removeProject = async () => {
         const project = pendingDelete;
         if (!project || busy) return;
@@ -1357,6 +1445,9 @@ window.__ModuleLoader__.load({
           onRepair: repair,
           onRefreshTask: refreshTask,
           onDelete: () => setPendingDelete(selected),
+          issues,
+          onAcceptIssue: acceptIssue,
+          onUnacceptIssue: unacceptIssue,
         });
       } else {
         main = h(Welcome, { t, demo, error, onNew: startNew, onDemo: () => window.open(demoUrl('preview.pdf'), '_blank', 'noopener') });
@@ -1632,6 +1723,55 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function IssuesPanel({ t, data, busy, copyPrompt, onAccept, onUnaccept }) {
+      const [open, setOpen] = useState({});
+      const [showAccepted, setShowAccepted] = useState(false);
+      if (!data) return null;
+      const blockers = Array.isArray(data.blockers) ? data.blockers : [];
+      const advisories = Array.isArray(data.advisories) ? data.advisories : [];
+      const accepted = Array.isArray(data.accepted) ? data.accepted : [];
+      if (!blockers.length && !advisories.length && !accepted.length) return null;
+      const toggle = (key) => setOpen((previous) => ({ ...previous, [key]: !previous[key] }));
+      const row = (issue, acceptedRow = false) => h('div', { className: 'trpg-issue', key: issue.key },
+        h('div', { className: 'trpg-issue-head' },
+          h('span', { className: `trpg-issue-badge ${issue.severity === 'blocker' ? 'blocker' : 'advisory'}` },
+            issue.severity === 'blocker' ? t('issuesBlocker') : t('issuesAdvisory')),
+          h('span', { className: 'trpg-issue-title' }, issue.title),
+        ),
+        h('div', { className: 'trpg-issue-actions' },
+          h('button', { type: 'button', className: 'trpg-btn small', onClick: () => toggle(issue.key) },
+            open[issue.key] ? t('issuesHide') : t('issuesExplain')),
+          issue.fixPrompt ? h('button', { type: 'button', className: 'trpg-btn small primary', disabled: busy, onClick: () => copyPrompt(issue.fixPrompt) }, t('issuesFixCopy')) : null,
+          issue.accept && !acceptedRow ? h('button', { type: 'button', className: 'trpg-btn small', disabled: busy, onClick: () => onAccept(issue.key) }, t('issuesAccept')) : null,
+          acceptedRow ? h('button', { type: 'button', className: 'trpg-btn small', disabled: busy, onClick: () => onUnaccept(issue.key) }, t('issuesUnaccept')) : null,
+        ),
+        open[issue.key] ? h('div', { className: 'trpg-issue-body' },
+          h('p', { style: { margin: 0 } }, issue.explain),
+          h('p', { style: { margin: '4px 0 0' } }, `${t('issuesFixCopy')}：${issue.fix}`),
+          acceptedRow && issue.note ? h('p', { style: { margin: '4px 0 0' } }, issue.note) : null,
+          issue.detail ? h('pre', null, `${t('issuesDetail')}\n${JSON.stringify(issue.detail, null, 1)}`) : null,
+        ) : null,
+      );
+      return h('section', { className: 'trpg-card', style: { marginTop: 12 } },
+        h('div', { className: 'trpg-card-head' },
+          h('div', null,
+            h('div', { className: 'trpg-card-title' }, t('issuesTitle')),
+            h('div', { className: 'trpg-card-sub' }, `${blockers.length} ${t('issuesBlocker')} · ${advisories.length} ${t('issuesAdvisory')}`),
+          ),
+          h('span', { className: `trpg-badge ${blockers.length ? 'warn' : 'success'}` },
+            blockers.length ? t('workflowBlocked') : t('workflowClear')),
+        ),
+        blockers.map((issue) => row(issue)),
+        advisories.map((issue) => row(issue)),
+        accepted.length ? h('div', { style: { marginTop: 8 } },
+          h('button', { type: 'button', className: 'trpg-btn small', onClick: () => setShowAccepted(!showAccepted) },
+            `${t('issuesAccepted')}（${accepted.length}）`),
+          h('div', { className: 'trpg-meta', style: { marginTop: 4 } }, t('issuesAcceptedHint')),
+          showAccepted ? accepted.map((issue) => row(issue, true)) : null,
+        ) : null,
+      );
+    }
+
     function TitleCard({ t, project, busy, copyPrompt }) {
       const title = project.files?.title || null;
       const strict = project.titlePolicy === 'strict';
@@ -1671,7 +1811,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectDetail({ t, project, root, busy, error, showChange, setShowChange, changeNote, setChangeNote, approve, requestChanges, copyPrompt, onRepair, onRefreshTask, onDelete }) {
+    function ProjectDetail({ t, project, root, busy, error, showChange, setShowChange, changeNote, setChangeNote, approve, requestChanges, copyPrompt, onRepair, onRefreshTask, onDelete, issues, onAcceptIssue, onUnacceptIssue }) {
       const sourceRepairInput = useRef(null);
       const glossaryRepairInput = useRef(null);
       const files = project.files || {};
@@ -1723,6 +1863,7 @@ window.__ModuleLoader__.load({
           ),
         ),
         h(WorkflowCard, { t, workflow: project.workflow, busy, onRefreshTask: () => onRefreshTask?.(project) }),
+        h(IssuesPanel, { t, data: issues, busy, copyPrompt, onAccept: onAcceptIssue, onUnaccept: onUnacceptIssue }),
         h(TitleCard, { t, project, busy, copyPrompt }),
         h(StepBar, { t, workflow: project.workflow, status }),
         (files.progress || ['auto', 'proof', 'build'].includes(project.workflow?.next?.action)) ? (() => {
@@ -1870,20 +2011,14 @@ window.__ModuleLoader__.load({
           files.imageCheckOk && files.embeddedImages === 0 ? h('div', { className: 'trpg-meta', style: { marginTop: 6 } }, t('zeroImagesConfirmed')) : null,
           hasPass1 && !files.imageCheck ? h('div', { className: 'trpg-alert info', style: { marginTop: 9 } }, t('imageGuardNeeded')) : null,
           hasPass1 && files.imageCheck && !files.imageCheckOk ? h('div', { className: 'trpg-alert', role: 'alert', style: { marginTop: 9 } }, t('imageGuardFailed')) : null,
-          (files.layoutStrong > 0 || files.layoutMild > 0 || files.layoutMergeGroups > 0) ? h('div', { className: 'trpg-layout-note' },
-            h('div', { className: 'trpg-meta' },
-              `${t('layoutHint')} · ${t('layoutStrong')} ${files.layoutStrong || 0} · ${t('layoutMild')} ${files.layoutMild || 0}`
-              + (files.layoutMergeGroups ? ` · ${t('layoutMerge')} ${files.layoutMergeGroups}` : '')
-              + ` · ${t('layoutTip')}`),
-            Array.isArray(files.layoutPages) && files.layoutPages.length ? h('ul', { className: 'trpg-layout-list' },
-              files.layoutPages.map((item) => h('li', { key: `${item.source}-${item.page}` },
-                `${item.page} · ${Math.round(Number(item.fill || 0) * 100)}% · ${item.reason}`))) : null,
-          ) : null,
+          (files.layoutStrong > 0 || files.layoutMild > 0 || files.layoutMergeGroups > 0) ? h('div', { className: 'trpg-meta', style: { marginTop: 6 } },
+            `${t('layoutHint')} · ${t('layoutStrong')} ${files.layoutStrong || 0} · ${t('layoutMild')} ${files.layoutMild || 0}`
+            + (files.layoutMergeGroups ? ` · ${t('layoutMerge')} ${files.layoutMergeGroups}` : '')) : null,
           files.report ? h('details', { style: { marginTop: 10 } },
             h('summary', { style: { cursor: 'pointer', fontSize: 11.5, color: 'var(--dsw-alias-label-secondary)' } }, t('report')),
             h('pre', { style: { whiteSpace: 'pre-wrap', fontSize: 11, lineHeight: 1.6, maxHeight: 220, overflow: 'auto', margin: '8px 0 0', color: 'var(--dsw-alias-label-secondary)' } }, files.report),
           ) : null,
-          (type3 > 0 || qaFailed || status === 'warning') ? h('div', { className: 'trpg-alert', role: 'alert', style: { marginTop: 10 } },
+          (type3 > 0 || qaFailed) && !issues ? h('div', { className: 'trpg-alert', role: 'alert', style: { marginTop: 10 } },
             type3 > 0 ? `${t('type3Warning')} (${type3} Type3)` : t('qaFailed')) : null,
           h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 } },
             hasPass1 && project.review?.decision !== 'approve' ? h('button', { type: 'button', className: 'trpg-btn primary', disabled: busy || type3 > 0 || qaFailed || !imageGuardOk, onClick: () => approve(project) }, t('approve')) : null,

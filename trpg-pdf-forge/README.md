@@ -1,9 +1,11 @@
 # TRPG 翻译工坊
 
-当前版本：**3.2.0**（插件页标题旁会显示版本号）
+当前版本：**3.3.0**（插件页标题旁会显示版本号）
 
 开发者：**希亚蕾丝**
 
+> 3.3.0：**问题面板**——门禁/体检问题直接在工坊里列出：解释、检查明细、一键复制修复指令；建议项可“接受现状/撤销”，不再让你去翻 QA.json。
+>
 > 3.2.0：**token 成本优化**——源文本摘录（SOURCE.txt）、阅读渲染 dpi 110、必读收缩、插件黑盒规则、120k 上下文书纪律；详见 `docs/audit/2026-12-04-token-cost.md`。
 >
 > 3.1.3：**安全加固**——HTML 属性白名单与转义、manifest 防穿越、符号链接 containment、工作区校验、CSV/xlsx 公式注入防护、CDP 改 pipe；详见 `docs/audit/2026-12-03-security-review.md`。
@@ -76,7 +78,7 @@
 1. 解压插件测试包，得到 `trpg-pdf-forge/` 文件夹。**不要只把 zip 文件选进插件管理器。**
 2. 打开 DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选择 `trpg-pdf-forge/`。
 3. 重启 DSH；左侧栏应出现「翻译工坊」。
-4. 打开工坊，标题旁应显示 `v3.2.0`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
+4. 打开工坊，标题旁应显示 `v3.3.0`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
 
 测试设备需要 DSH 桌面版；PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `run-python.mjs` 自动寻找 DSH 自带运行时。不要手动改 profile 的 `package.json`，也不要在 profile 里跑 `pnpm install`。
 
