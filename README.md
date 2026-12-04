@@ -4,6 +4,8 @@
 
 当前版本 **3.3.0**（插件页标题旁会显示版本号） · 开发者：希亚蕾丝
 
+📦 **[下载最新版 v3.3.0](https://github.com/siaris8/trpg-pdf-forge/releases/latest)**：`local-mystery-atelier-ui-3.3.0.tgz`（DSH 插件页可直接安装）或完整测试包 zip，均附 SHA-256。
+
 ![Excel 车卡示例](sheet-demo-project/sheet-demo-preview.png)
 
 ## 它做什么
@@ -48,9 +50,9 @@ docs/                   更新报告、故障诊断
 
 ## 安装
 
-1. `git clone` 或下载本仓库（不要只下载 zip 里的单个文件）。
-2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选中 **`trpg-pdf-forge/`** 文件夹；
-   或者安装 `releases\local-mystery-atelier-ui-<版本>.tgz`。
+1. 从 [Releases](https://github.com/siaris8/trpg-pdf-forge/releases/latest) 下载 `local-mystery-atelier-ui-<版本>.tgz`（推荐），
+   或下载测试包 zip 解压，或 `git clone` 本仓库（不要只下载仓库 zip 里的单个文件）。
+2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装：选 tgz 文件，或选中 **`trpg-pdf-forge/`** 文件夹。
 3. 重启 DSH，侧栏出现「翻译工坊」与「Excel 车卡 · 实验」。
 
 运行环境：DSH 桌面版（Windows）。PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `assets/run-python.mjs` 自动寻找 DSH 自带运行时，无需另装 Python。
