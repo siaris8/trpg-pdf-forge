@@ -2,7 +2,7 @@
 
 ## 测量方法
 
-`tools/audit-session.mjs` + 一次性逐工具统计（会话日志 `tool/call` / `tool/result` / `usage`），
+`tools/audit-session.mjs`（总量）+ `tools/token-audit.mjs`（逐工具字符数/重复读/上下文分位），
 样本：batman 全篇主会话（395 steps）、ljbd、play unsafe、nobody alive 等翻译会话。
 
 ## 实测成本结构（batman 主会话）
