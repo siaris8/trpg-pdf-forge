@@ -2,6 +2,18 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.4.0 — 2026-12-11
+
+**语音字体：台词 / GM 描述 / 书信自动换 face**
+
+- 新增 `assets/voicelib.py`：保守确定性识别——整段被 「」/“”/" " 包裹 → `speech`；GM/主持人/旁白 开头或 `read` 块 → `gm`；称谓（亲爱的/致/见字如面）或落款（此致敬礼/敬上/谨启）或 label 含书信 → `letter`。显式 `voice` 优先；非法值 validate 报 ERROR。
+- `build-book.py` 渲染时自动标注并输出计数；`p`/`quote`/`read` 支持 `voice` 字段。
+- `theme.css`：`.voice-speech` 楷体、`.voice-gm` 仿宋、`.voice-letter` 楷体+信纸底框；字体栈以 SimSun 兜底，**仅静态字体**（KaiTi/FangSong 为 Windows 自带静态 TTF），不引入变量字体/SVG 文字。
+- 实测样张：check-pdf `type3=0`、`unembeddedFonts=0`，KaiTi/FangSong 以 Type0 子集嵌入；WPS 可正常打开。
+- `batch-check` 的 CHECK.json / CHECK-SUMMARY.json 增加 `voice` 计数。
+- PAGE-SCHEMA / STYLE-MINI / INSTRUCTIONS 增加 voice 规则与自动标注边界。
+- 测试 112 项通过（渲染标注、分类保守性、非法 voice 报错）。
+
 ## 3.3.0 — 2026-12-04
 
 **问题面板：把“请查看 QA.json”变成可操作选项**

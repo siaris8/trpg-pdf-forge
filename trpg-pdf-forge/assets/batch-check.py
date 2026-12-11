@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import formatlib
+import voicelib
 from batchlib import compute_progress, load_page_sources, read_json, write_json
 from pageio import load_specs
 from prooflib import proof_status
@@ -69,6 +70,7 @@ def main() -> int:
     builder = load_builder()
     all_specs = load_specs(pages_dir)
     format_audit = formatlib.audit(all_specs)
+    voice_audit = voicelib.audit(all_specs)
     source_map = read_json(root / "work" / "source-map.json", {})
 
     batches = plan.get("batches", [])
@@ -145,6 +147,7 @@ def main() -> int:
             "text": text_audit,
             "term": term_audit,
             "format": batch_format,
+            "voice": voice_audit["counts"],
             "proof": {
                 "ok": proof["ok"],
                 "stale": proof["stale"],
@@ -174,6 +177,7 @@ def main() -> int:
                 "style": format_audit["style"],
                 "issueCount": len(format_audit["issues"]),
             },
+            "voice": voice_audit["counts"],
             "proof": {
                 "ok": proof["ok"],
                 "stale": proof["stale"],

@@ -235,6 +235,29 @@ a {
   break-inside: avoid;
 }
 
+/* Voice typography. Only static WPS-safe faces (KaiTi / FangSong, SimSun fallback):
+   variable fonts and SVG text are what produce Type3, never these. */
+.voice-speech {
+  font-family: "KaiTi", "楷体", "STKaiti", "SimSun", serif;
+}
+
+.voice-gm {
+  font-family: "FangSong", "仿宋", "STFangsong", "SimSun", serif;
+}
+
+.voice-letter {
+  font-family: "KaiTi", "楷体", "STKaiti", "SimSun", serif;
+  background: var(--paper-light);
+  border: 0.3mm solid var(--line);
+  padding: 3mm 4mm;
+  margin: 3mm 0;
+  break-inside: avoid;
+}
+
+.read.voice-gm {
+  font-size: 9.6pt;
+}
+
 .read .label {
   display: block;
   margin-bottom: 1.8mm;

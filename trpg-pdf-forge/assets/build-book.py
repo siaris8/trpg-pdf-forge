@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import formatlib
+import voicelib
 from prooflib import proof_status
 from termlib import audit_terms
 from textlib import audit_specs
@@ -137,6 +138,8 @@ class Renderer:
         self.out_dir = Path(out_dir)
         self.format_plan = format_plan or {"headingLabels": []}
         self.converted = 0
+        self.voice_converted = 0
+        self.voice_counts = {voice: 0 for voice in voicelib.VOICES}
 
     def term(self, name: str, body: str) -> str:
         return f'<h4 class="term">{inline(name)}</h4><p class="term-body">{inline(body)}</p>'
@@ -287,8 +290,10 @@ class Renderer:
 
     def block(self, block: dict) -> str:
         kind = block.get("type")
+        voice = block.get("voice") if block.get("voice") in voicelib.VOICES else ""
+        voice_cls = f" voice-{voice}" if voice else ""
         if kind == "p":
-            return f'<p>{inline(block.get("text", ""))}</p>'
+            return f'<p class="{voice_cls.strip()}">{inline(block.get("text", ""))}</p>' if voice_cls else f'<p>{inline(block.get("text", ""))}</p>'
         if kind == "h2":
             return f'<h2{" class=\"sec\"" if block.get("sec") else ""}>{inline(block.get("text", ""))}</h2>'
         if kind == "h3":
@@ -299,7 +304,7 @@ class Renderer:
             return self.term(block.get("name", ""), block.get("text", ""))
         if kind == "read":
             return (
-                f'<aside class="read"><span class="label">{inline(block.get("label", "READ · 朗读"))}</span>'
+                f'<aside class="read{voice_cls}"><span class="label">{inline(block.get("label", "READ · 朗读"))}</span>'
                 f'<p>{inline(block.get("text", ""))}</p></aside>'
             )
         if kind == "rule":
@@ -333,7 +338,7 @@ class Renderer:
             items = "".join(f"<li>{inline(item)}</li>" for item in block.get("items", []))
             return f"<ul>{items}</ul>"
         if kind == "quote":
-            return f'<p class="quote-line">{inline(block.get("text", ""))}</p>'
+            return f'<p class="quote-line{voice_cls}">{inline(block.get("text", ""))}</p>'
         if kind == "pullquote":
             cite = f'<cite>{inline(block["cite"])}</cite>' if block.get("cite") else ""
             return f'<div class="pullquote">{inline(block.get("text", ""))}{cite}</div>'
@@ -360,6 +365,10 @@ class Renderer:
     def page(self, spec: dict) -> str:
         spec, converted = formatlib.normalize(spec, self.format_plan)
         self.converted += converted
+        spec, voice_converted, voice_counts = voicelib.normalize(spec)
+        self.voice_converted += voice_converted
+        for voice, count in voice_counts.items():
+            self.voice_counts[voice] += count
         cls = "page" + (" dense" if spec.get("dense") else "")
         out = [f'<section class="{cls}">']
         opener = spec.get("opener")
@@ -564,6 +573,8 @@ def validate_spec(spec: dict, root: Path | None = None) -> tuple[list[str], list
                     check_structure(item["table"], "sheet table")
         if kind == "display":
             check_structure(block, "display")
+        if block.get("voice") is not None and block.get("voice") not in voicelib.VOICES:
+            errors.append(f"{name}: voice 只能是 speech/gm/letter，收到 {block.get('voice')!r}")
     opener = spec.get("opener") or {}
     if isinstance(opener, dict) and isinstance(opener.get("art"), dict):
         check_image("opener art", opener["art"].get("src"))
@@ -755,6 +766,9 @@ def main() -> int:
     print(f"OK：{len(specs)} 页 → {out}")
     if renderer.converted:
         print(f"排版形状：统一 {renderer.converted} 处段首条目为 term（标题 + 正文）")
+    if renderer.voice_converted:
+        detail = " / ".join(f"{voice} {renderer.voice_counts[voice]}" for voice in voicelib.VOICES if renderer.voice_counts[voice])
+        print(f"语音字体：标注 {renderer.voice_converted} 处（{detail}；楷体/仿宋，静态字体不产生 Type3）")
     for issue in format_plan["issues"]:
         print(f"WARN {formatlib.warning_text(issue)}", file=sys.stderr)
     if warnings:

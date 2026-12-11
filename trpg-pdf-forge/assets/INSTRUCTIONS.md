@@ -265,6 +265,12 @@ node .trpg/run-python.mjs .trpg/check-card-plan.py work/table-plan.json --out ou
 
 `out/TABLE-PLAN.json` 必须 `ok: true`，`out/SOURCE-CARDS/INDEX.md` 必须存在（有原卡时）。
 
+### 8.2 语音字体（voice）
+
+- 角色台词 `voice:"speech"`（楷体）；GM 描述/朗读 `voice:"gm"`（仿宋，`read` 块默认）；书信/日记 `voice:"letter"`（楷体 + 信纸底框）。
+- 不写时 `build-book` 按形状自动标注（整段引号、称谓/落款、`read` 块）；半段台词、无引号对话由译者显式写 `voice`，显式值优先。
+- 只用静态字体（KaiTi / FangSong，SimSun 兜底）；禁变量字体与 SVG 文字——它们是 Type3 的来源；`check-pdf` 的 0 Type3 门禁不变。
+
 ## 9. 图片规则：适量保留原书插图
 
 **原 PDF 的插图不是“可选装饰”，也不是全部都要。** 先分类，再选代表性图片嵌入。

@@ -26,10 +26,10 @@
 
 | `type` | 关键字段 |
 |---|---|
-| `p` | `text` |
+| `p` | `text`、`voice`（可选：speech/gm/letter） |
 | `h2` / `h3` / `h4` | `text`、`sec` |
 | `term` | `name`、`text`（术语条目：能力名、规则名等，渲染为 h4 + 正文） |
-| `read` | `label`、`text` |
+| `read` | `label`、`text`、`voice`（默认 gm；label 含书信/信件时 letter） |
 | `rule` | `label`、`text` |
 | `note` | `label`、`text` |
 | `info` | `text` |
@@ -37,7 +37,7 @@
 | `figure` | `src`、`caption`、`alt`、`height`、`fullBleed` |
 | `statblock` | `name`、`tagline`、`stats[[k,v]]`、`text` |
 | `list` | `items[]` |
-| `quote` | `text` |
+| `quote` | `text`、`voice`（整段引号包裹时自动 speech） |
 | `pullquote` | `text`、`cite` |
 | `card` | `label`、`title`、`role`、`fields[[k,v]]` |
 | `sheet` | `name`、`role`、`meta[[k,v]]`、`portrait`、`left[]`、`right[]`、`bottom[]`、`track`、`marks` |
@@ -63,6 +63,21 @@
   "bottom": []
 }
 ```
+
+## 语音字体（voice）
+
+角色台词、GM 描述/朗读、书信日记应当与规则正文区分开。`p` / `read` / `quote` 可写 `voice`：
+
+| voice | 用于 | 字体（静态、WPS 安全） |
+|---|---|---|
+| `speech` | 角色说出口的话（整段被 「」/“”/" " 包裹） | 楷体 KaiTi |
+| `gm` | GM 描述、朗读框、旁白（`read` 块默认） | 仿宋 FangSong |
+| `letter` | 书信、信件、日记（亲爱的…/此致敬礼/…敬上，或 label 含书信） | 楷体 + 信纸底框 |
+
+- 不写 `voice` 时 `build-book` 会按上述形状**自动标注**（确定性、保守：只认整段引号、明确称谓/落款、`read` 块）；规则正文里夹一句引号不会误判。
+- 自动标注不够时（例如半段台词、无引号的对话）由译者显式写 `voice`；显式值优先。
+- 字体栈以 SimSun 兜底；**只用静态字体**，不引入变量字体/SVG 文字，因此不会产生 Type3。
+- `batch-check` 的 `CHECK.json` / `CHECK-SUMMARY.json` 带 `voice` 计数，便于核对标注覆盖率。
 
 ## 校验
 

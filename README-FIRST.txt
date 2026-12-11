@@ -1,11 +1,18 @@
 TRPG 翻译工坊 · 插件测试包
-版本：3.3.0 / 2026-12-04
+版本：3.4.0 / 2026-12-11
 
 这个包是 DeepSeek Harness 的插件源码目录。
 压缩包内：
 - trpg-pdf-forge/       插件目录（安装这个）
 - sheet-demo-project/   Excel 示例（xlsx + plan + QA + preview）
 - README-FIRST.txt      本说明
+
+版本 3.4.0：语音字体
+- 台词 voice:speech（楷体）、GM 描述/朗读 voice:gm（仿宋，read 块默认）、书信 voice:letter（楷体+信纸框）。
+- 不写 voice 时按形状自动标注（整段引号/称谓落款/read 块）；显式值优先；非法值报 ERROR。
+- 只用静态 WPS 安全字体（KaiTi/FangSong/SimSun 兜底）；实测 0 Type3、字体全嵌入。
+- CHECK.json / CHECK-SUMMARY.json 增加 voice 计数。
+- 测试 112 项。
 
 版本 3.3.0：问题面板
 - 工坊直接列出阻断/建议问题：每条有解释、检查明细（内嵌 JSON 摘要）、一键复制修复指令。
@@ -175,7 +182,7 @@ TRPG 翻译工坊 · 插件测试包
 1. 解压整个 zip。
 2. DeepSeek Harness → 设置 → 插件 → 从本地目录安装。
 3. 选择 trpg-pdf-forge 文件夹（不要只选 zip）。
-4. 重启 DSH；标题旁应显示 v3.3.0。
+4. 重启 DSH；标题旁应显示 v3.4.0。
 5. 侧栏两个入口：PDF 翻译、Excel 车卡 · 实验。
 6. 打开工坊应能看到以前工作区里的旧项目（标「其他工作区」）；删除后可在左侧垃圾桶恢复。
 
