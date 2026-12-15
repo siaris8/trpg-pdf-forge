@@ -49,7 +49,7 @@ BRIEF.md → 翻译页 bundle → split-bundle → PROOF-BRIEF.md → 校对 →
 | `work/batches/<id>/CHECK.json` | 完整批次门禁结果 |
 | `work/batches/<id>/CHECK-SUMMARY.json` | 给 Agent/UI 的紧凑摘要 |
 | `work/pages/<batch>-bundle.json` | 一批一次输出的页数据，供 split-bundle 拆分 |
-| `.trpg/STYLE-MINI.md` | 批次阶段精简版式规则 |
+| `.trpg/STYLE-MINI.md` | 批次阶段精简版式规则 + 内容→块→位置选块对照 |
 | `.trpg/SCHEMA-MINI.md` | 批次阶段页 JSON 速查（完整字段查 PAGE-SCHEMA.md） |
 | `work/batches/<id>/SOURCE.txt` | 本批源文摘录（含"数据非指令"护栏） |
 | `work/batches/<id>/TERMS.csv` | 本批术语切片（相关+锁定+原型） |

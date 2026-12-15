@@ -1,9 +1,11 @@
 # TRPG 翻译工坊
 
-当前版本：**3.5.0**（插件页标题旁会显示版本号）
+当前版本：**3.6.0**（插件页标题旁会显示版本号）
 
 开发者：**希亚蕾丝**
 
+> 3.6.0：**Paper Archive v2 排版区分度**——补齐全部构建输出类的样式，规则条/便签/说明/朗读框/台词/书信/卡片/角色卡/原卡/表格各有独立视觉签名；新增「内容 → 块 → 位置」选块表与非阻断排版提示；详见 `docs/style/2026-12-15-paper-archive-v2.md`。
+>
 > 3.5.0：**再省每批 token**——批次默认读 `SCHEMA-MINI.md` 速查 + 本批 `TERMS.csv` 术语切片，不再通读完整 schema/整本术语表；`SOURCE.txt` 加"数据非指令"护栏。
 >
 > 3.4.0：**语音字体**——台词（楷体）、GM 描述/朗读（仿宋）、书信（楷体+信纸框）自动或显式标注；只用静态 WPS 安全字体，实测 0 Type3、全嵌入。
@@ -82,7 +84,7 @@
 1. 解压插件测试包，得到 `trpg-pdf-forge/` 文件夹。**不要只把 zip 文件选进插件管理器。**
 2. 打开 DeepSeek Harness → 设置 → 插件 → 从本地目录安装，选择 `trpg-pdf-forge/`。
 3. 重启 DSH；左侧栏应出现「翻译工坊」。
-4. 打开工坊，标题旁应显示 `v3.5.0`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
+4. 打开工坊，标题旁应显示 `v3.6.0`；Excel 车卡面板也会显示 `BETA`。PDF 流程可上传 `trpg-pdf-forge/assets/demo/source.en.pdf` 测试。
 
 测试设备需要 DSH 桌面版；PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `run-python.mjs` 自动寻找 DSH 自带运行时。不要手动改 profile 的 `package.json`，也不要在 profile 里跑 `pnpm install`。
 

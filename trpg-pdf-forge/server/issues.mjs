@@ -78,6 +78,24 @@ function guidance(code) {
       fix: '把该页内容前移/与相邻页合并（改页 JSON 的分页），或确认留白可接受后点“接受现状”。',
     };
   }
+  if (code === 'format-callout-length') {
+    return {
+      explain: '提示框内容过长：规则条、便签、朗读框或引文超过简短提示的长度，挤占版面且难扫读。',
+      fix: '把长段规则改回正文（需要强调的只留 1–5 行规则条）；便签/朗读框拆短或合并到相邻页。',
+    };
+  }
+  if (code === 'format-callout-density') {
+    return {
+      explain: '同一页放了太多提示框（read/rule/note/info），彼此抢视线，读者分不清主次。',
+      fix: '合并重复提示，把次要的改成正文或列表；保留一个最关键的规则条/朗读框。',
+    };
+  }
+  if (code === 'format-narrow-placement') {
+    return {
+      explain: '表格、图、数据块或角色卡放在半栏里，宽度不足会换行难看或溢出。',
+      fix: '把这些块移到页 JSON 的 top/bottom（跨栏），或拆成更窄的对照表；不要把整张宽表塞进 col1/col2。',
+    };
+  }
   if (code.startsWith('format')) {
     return {
       explain: '排版形状提示：同一种内容在不同页用了不同形状（标题式 vs 段首式）。构建会确定性统一，提示用于提醒下一批直接写 term。',
@@ -223,13 +241,15 @@ export async function collectIssues(dir, project, files, workflow) {
   }
   const format = await readJson(path.join(dir, 'work/FORMAT-QA.json'), null);
   for (const issue of (format?.issues || []).slice(0, 8)) {
-    const key = `format:${(issue.pages || []).join(',')}:${issue.code || ''}`;
-    const { explain, fix } = guidance('format');
+    const issueCode = issue.code || 'mixed';
+    const key = `format:${(issue.pages || []).join(',')}:${issueCode}`;
+    const { explain, fix } = guidance(`format-${issueCode}`);
+    const isHint = ['callout-length', 'callout-density', 'narrow-placement'].includes(issueCode);
     const entry = {
       key,
-      code: `format-${issue.code || 'mixed'}`,
+      code: `format-${issueCode}`,
       severity: 'advisory',
-      title: `排版形状：页 ${(issue.pages || []).join(', ')}（${issue.code || 'mixed'}）`,
+      title: `${isHint ? '排版提示' : '排版形状'}：页 ${(issue.pages || []).join(', ')}（${issueCode}）`,
       file: 'work/FORMAT-QA.json',
       explain,
       fix,

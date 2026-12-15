@@ -8,11 +8,14 @@
   --paper-deep: #e8dcc8;
   --gold: #c8a45d;
   --gold-soft: #f5e7b4;
+  --gold-ink: #7c5b12;
   --teal: #d6e7e4;
+  --teal-ink: #2f5d57;
   --red: #c7352a;
   --navy: #0b1b2b;
   --muted: #5f5a51;
   --line: #2a2722;
+  --line-soft: var(--line-soft);
   --serif: "SimSun", "Songti SC", "Source Han Serif SC", serif;
   --sans: "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", sans-serif;
   --latin: "Arial Narrow", "Arial", sans-serif;
@@ -53,6 +56,36 @@ p {
   text-wrap: pretty;
 }
 
+ul,
+ol {
+  margin: 2mm 0 3.5mm;
+  padding-left: 6mm;
+}
+
+li {
+  margin: 0 0 1mm;
+  line-height: 1.6;
+}
+
+/* Square bullets drawn with CSS shapes, never a font glyph. */
+ul {
+  list-style: none;
+}
+
+ul > li {
+  position: relative;
+}
+
+ul > li::before {
+  content: "";
+  position: absolute;
+  left: -3.8mm;
+  top: 0.62em;
+  width: 1.5mm;
+  height: 1.5mm;
+  background: var(--red);
+}
+
 h1,
 h2,
 h3,
@@ -78,6 +111,8 @@ h3 {
   font-size: 12.5pt;
   margin: 4mm 0 2mm;
   letter-spacing: 0.02em;
+  padding-left: 3mm;
+  border-left: 1mm solid var(--red);
 }
 
 h4 {
@@ -107,6 +142,11 @@ a {
   border-bottom: 0.35mm solid var(--ink);
 }
 
+.pagename {
+  font-size: 20pt;
+  margin: 0 0 2mm;
+}
+
 .eyebrow,
 .kicker,
 .label,
@@ -124,6 +164,14 @@ a {
 .eyebrow {
   color: var(--red);
   margin-bottom: 2mm;
+}
+
+/* Empty label slots would otherwise leave a stray margin. */
+.eyebrow:empty,
+.label:empty,
+.tagline:empty,
+.card-label:empty {
+  display: none;
 }
 
 .dek {
@@ -188,6 +236,80 @@ a {
   margin-top: 4mm;
 }
 
+/* Chapter opener wrapper emitted by build-book.py. Legacy `.section-opener`
+   pages keep their rules above; both share the same visual language. */
+.opener {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 242mm;
+  padding-bottom: 8mm;
+}
+
+.opener.compact {
+  min-height: 0;
+  padding-bottom: 4mm;
+  margin-bottom: 4mm;
+  border-bottom: 0.2mm solid var(--line-soft);
+}
+
+.opener .op-num {
+  font-family: var(--latin);
+  font-size: 56pt;
+  font-weight: 700;
+  line-height: 0.9;
+  color: var(--gold);
+  margin-bottom: 5mm;
+}
+
+.opener .op-en {
+  font-family: var(--sans);
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 2mm;
+}
+
+.opener h1 {
+  font-size: 38pt;
+  max-width: 150mm;
+}
+
+.opener .op-lede {
+  font-family: var(--sans);
+  font-size: 11pt;
+  color: var(--muted);
+  max-width: 120mm;
+  margin-top: 4mm;
+}
+
+.opener .op-art {
+  margin: 0 0 6mm;
+  break-inside: avoid;
+}
+
+.opener .op-art img {
+  display: block;
+  width: 100%;
+  max-height: 110mm;
+  object-fit: contain;
+}
+
+.opener.compact .op-num {
+  font-size: 34pt;
+  margin-bottom: 3mm;
+}
+
+.opener.compact h1 {
+  font-size: 28pt;
+}
+
+.opener.compact .op-lede {
+  font-size: 10pt;
+}
+
 .columns {
   display: flex;
   flex-wrap: wrap;
@@ -235,6 +357,16 @@ a {
   break-inside: avoid;
 }
 
+/* Short quoted line: no box, a dotted left hairline, KaiTi by default. */
+.quote-line {
+  font-family: "KaiTi", "楷体", "STKaiti", "SimSun", serif;
+  font-size: 10.5pt;
+  line-height: 1.7;
+  margin: 3mm 0;
+  padding-left: 4mm;
+  border-left: 0.4mm dotted var(--line-soft);
+}
+
 /* Voice typography. Only static WPS-safe faces (KaiTi / FangSong, SimSun fallback):
    variable fonts and SVG text are what produce Type3, never these. */
 .voice-speech {
@@ -248,7 +380,7 @@ a {
 .voice-letter {
   font-family: "KaiTi", "楷体", "STKaiti", "SimSun", serif;
   background: var(--paper-light);
-  border: 0.3mm solid var(--line);
+  border: 0.7mm double var(--ink);
   padding: 3mm 4mm;
   margin: 3mm 0;
   break-inside: avoid;
@@ -261,7 +393,7 @@ a {
 .read .label {
   display: block;
   margin-bottom: 1.8mm;
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 
 .read p:last-child {
@@ -272,12 +404,29 @@ a {
   font-style: italic;
 }
 
+/* Term entry: no surface, a thin gold left rule and an indented body. */
+h4.term {
+  margin: 3.5mm 0 0.8mm;
+  padding-left: 3mm;
+  border-left: 0.9mm solid var(--gold);
+  font-family: var(--sans);
+  font-size: 10.5pt;
+  line-height: 1.3;
+  break-after: avoid;
+}
+
+.term-body {
+  margin: 0 0 3.2mm;
+  padding-left: 3mm;
+}
+
 /* Rule bar */
 .rule {
   background: var(--ink);
   color: var(--paper-light);
   padding: 3.2mm 4mm 2.8mm;
   margin: 4mm 0;
+  border-top: 0.8mm solid var(--gold);
   break-inside: avoid;
 }
 
@@ -311,7 +460,7 @@ a {
 
 .note .label {
   display: block;
-  color: #7c5b12;
+  color: var(--gold-ink);
   margin-bottom: 1.2mm;
 }
 
@@ -321,11 +470,16 @@ a {
 
 .info {
   background: var(--teal);
+  border-left: 1mm solid var(--teal-ink);
   padding: 3mm 4mm 2mm;
   margin: 4mm 0;
   font-size: 9pt;
   line-height: 1.58;
   break-inside: avoid;
+}
+
+.info p:last-child {
+  margin-bottom: 0;
 }
 
 /* Table */
@@ -352,6 +506,16 @@ a {
   padding: 0 0 1.6mm;
 }
 
+.table caption::before {
+  content: "";
+  display: inline-block;
+  width: 1.8mm;
+  height: 1.8mm;
+  margin-right: 1.6mm;
+  vertical-align: 0.1mm;
+  background: var(--gold);
+}
+
 .table th {
   background: var(--ink);
   color: var(--paper-light);
@@ -364,7 +528,7 @@ a {
 
 .table td {
   padding: 2mm 2.5mm;
-  border-bottom: 0.2mm solid #cbbfa9;
+  border-bottom: 0.2mm solid var(--line-soft);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
@@ -457,6 +621,8 @@ a {
   font-weight: 700;
   color: var(--paper-light);
   margin-bottom: 1.5mm;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.3mm solid var(--gold);
 }
 
 .statblock .tagline {
@@ -497,6 +663,7 @@ a {
 /* NPC / room cards */
 .card {
   border: 0.3mm solid var(--ink);
+  border-left: 1.2mm solid var(--red);
   background: var(--paper-light);
   padding: 3.2mm 3.6mm;
   margin: 4mm 0;
@@ -516,6 +683,8 @@ a {
 .card h3 {
   margin: 0 0 1.2mm;
   font-size: 13pt;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .card .role {
@@ -546,6 +715,7 @@ a {
 /* Character sheet */
 .character-sheet {
   border: 0.35mm solid var(--ink);
+  border-top: 1.2mm solid var(--gold);
   background: var(--paper-light);
   padding: 4mm 4.5mm 3mm;
   margin: 4mm 0;
@@ -631,11 +801,80 @@ a {
   margin: 2mm 0 0;
 }
 
+/* Character sheet portrait, wound track, death marks and fill lines. */
+.portrait {
+  border: 0.25mm solid var(--ink);
+  padding: 0.6mm;
+  background: #fff;
+}
+
+.track {
+  margin-top: 3mm;
+  break-inside: avoid;
+}
+
+.track-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3mm;
+  margin-bottom: 1.2mm;
+}
+
+.track-note {
+  font-family: var(--sans);
+  font-size: 6.4pt;
+  color: var(--muted);
+}
+
+.track-grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 0.6mm;
+  font-family: var(--latin);
+  font-size: 6pt;
+  line-height: 1.1;
+}
+
+.track-grid span {
+  border: 0.15mm solid var(--muted);
+  text-align: center;
+  padding: 0.5mm 0;
+}
+
+.track-grid .th {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--paper-light);
+}
+
+.marks-row {
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+  margin-top: 2.5mm;
+  font-family: var(--sans);
+}
+
+.box {
+  display: inline-block;
+  width: 3.8mm;
+  height: 3.8mm;
+  border: 0.25mm solid var(--ink);
+  background: var(--paper-light);
+}
+
+.blank-line {
+  height: 4.2mm;
+  margin: 1.2mm 0;
+  border-bottom: 0.2mm dotted var(--muted);
+}
+
 /* Source card appendix */
 .source-card {
   margin: 5mm 0;
   padding: 3mm;
-  border: 0.3mm solid var(--ink);
+  border: 0.7mm double var(--ink);
   background: var(--paper-light);
   break-inside: avoid;
 }
@@ -655,7 +894,7 @@ a {
   color: var(--muted);
   margin-top: 2mm;
   padding-top: 1.5mm;
-  border-top: 0.2mm solid #cbbfa9;
+  border-top: 0.2mm solid var(--line-soft);
 }
 
 .source-card.landscape img {
@@ -683,7 +922,7 @@ a {
   color: var(--muted);
   margin-top: 1.6mm;
   padding-top: 1.2mm;
-  border-top: 0.2mm solid #cbbfa9;
+  border-top: 0.2mm solid var(--line-soft);
 }
 
 .figure.full-bleed {
@@ -717,8 +956,9 @@ a {
   margin-top: 2mm;
 }
 
-/* TOC */
-.toc {
+/* TOC (build emits .toc-list; older HTML may use .toc) */
+.toc,
+.toc-list {
   margin-top: 8mm;
 }
 
@@ -843,9 +1083,18 @@ a {
   font-size: 7.8pt;
   line-height: 1.45;
   color: var(--muted);
-  border-top: 0.2mm solid #cbbfa9;
+  border-top: 0.2mm solid var(--line-soft);
   padding-top: 1.6mm;
   margin-top: 4mm;
+}
+
+/* One-off display block: projects may add a whitelisted class/style. */
+.display {
+  margin: 3mm 0;
+}
+
+.display p:last-child {
+  margin-bottom: 0;
 }
 
 /* Utility */

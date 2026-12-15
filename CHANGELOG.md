@@ -2,6 +2,18 @@
 
 版本号以 `trpg-pdf-forge/package.json` 为准，插件页标题旁显示的版本号也来自这里。
 
+## 3.6.0 — 2026-12-15
+
+**Paper Archive v2：高区分度版式 + 选块经验沉淀**
+
+- `theme.css` 补齐所有构建输出类：`.term`/`.term-body`、`.quote-line`、`.opener` 系列（op-num/op-en/op-lede/op-art/compact）、`.toc-list`、`.pagename`、`.portrait`、`.track*`、`.marks-row`、`.box`、`.blank-line`、`.display`、列表样式；同时保留旧 `.section-opener`。
+- 视觉签名升级：`card` 红左边 / `sheet` 金顶带 + 人像 / `source-card` 双线边；`rule` 金顶线、`info` 深青左边、`statblock` 金名线、`table` 表题金方块、`h3` 红色短线、术语细金左边；新增 `--gold-ink`/`--teal-ink`/`--line-soft` 解决浅底标签对比度。装饰只用 CSS 形状，不引入字体图标/emoji（守 0 Type3）。
+- `build-book.py`：`has_flow` 计入 `bottom`；纯章节扉页输出 `data-layout="sparse"`（与 `layout-check.py` 章节扉页/章节末页豁免对齐，未改判定阈值）。
+- `formatlib.py` 新增非阻断排版提示：`callout-length`（`rule`>5 行 / `note`>6 / `read`>8 / `quote`>3 / `pullquote`>2 / `info`>5，按跨栏 40 字/行、栏内 18 字/行估算）、`callout-density`（单页提示框 >3）、`narrow-placement`（宽表/图/`statblock`/`sheet` 放栏内）；写入 FORMAT-QA / CHECK warnings / 问题面板 advisory，不阻断门禁。
+- `server/issues.mjs` 为三个新 code 加专属解释与修复指引。
+- `STYLE.md` 新增视觉签名原则、内容→块→位置选块表、放置/常见误用；`STYLE-MINI.md` 加入紧凑选块表；`SCHEMA-MINI.md`/`PAGE-SCHEMA.md`/`INSTRUCTIONS.md`/`WORKFLOW.md` 等补一行选块指引；新增 `docs/style/2026-12-15-paper-archive-v2.md` 经验记录。
+- demo 样张（preview/hard/tables）用新主题重新生成；测试 118 项通过。
+
 ## 3.5.0 — 2026-12-15
 
 **再降每批固定读取成本 + 源文"数据非指令"护栏**

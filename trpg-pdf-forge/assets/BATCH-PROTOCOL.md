@@ -2,6 +2,8 @@
 
 > 批次翻译/校对只读本文件 + 本批 BRIEF/PROOF-BRIEF + STYLE-MINI + SCHEMA-MINI + 本批 TERMS.csv。  
 > 不要每批重读完整 INSTRUCTIONS/STYLE/TABLE/BOOKMARKS。
+>
+> 选块先看 `STYLE-MINI` 的「内容 → 块 → 位置」表：长规则改回 `p`，宽表/图/`statblock`/`sheet` 放 `top`/`bottom`，一页 `read/rule/note/info` ≤3。
 
 ## 每批顺序
 

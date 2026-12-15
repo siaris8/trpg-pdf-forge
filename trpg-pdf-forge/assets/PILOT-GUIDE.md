@@ -17,7 +17,7 @@
 
 ## 方案 B：新流程
 
-1. 读 `TASK` 一次，之后只读 `BRIEF` / `PROOF-BRIEF` / `STYLE-MINI` / `SCHEMA-MINI` / 本批 `TERMS.csv`。
+1. 读 `TASK` 一次，之后只读 `BRIEF` / `PROOF-BRIEF` / `STYLE-MINI`（含选块/放置对照）/ `SCHEMA-MINI` / 本批 `TERMS.csv`。
 2. 每批使用全新 subagent。
 3. 正文只读文本；表格/图文才读图，最多 2 张。
 4. 写一个 `pages-bundle.json`，运行 `split-bundle.py`。

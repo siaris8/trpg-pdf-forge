@@ -11,6 +11,11 @@
     }
   ],
   "type3": 0,
+  "bookmarks": 0,
+  "bookmarksRequired": false,
+  "bookmarkDepth": 0,
+  "bookmarkItems": [],
+  "pageMode": null,
   "fonts": [
     {
       "basefont": "AAAAAA+MicrosoftYaHei-Bold",
@@ -41,5 +46,5 @@
   "unembeddedFonts": 0,
   "textChars": 789,
   "images": 1,
-  "bytes": 201808
+  "bytes": 202087
 }

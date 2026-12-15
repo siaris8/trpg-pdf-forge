@@ -40,6 +40,13 @@ STOP_LABELS = frozenset({
 
 BLOCK_KEYS = ("top", "col1", "col2", "bottom")
 
+# Non-blocking layout hints: content that would read better as body text or
+# full-width blocks. Thresholds are intentionally generous; they only warn.
+HINT_LIMITS = {"rule": 5, "note": 6, "read": 8, "quote": 3, "pullquote": 2, "info": 5}
+CALLOUT_TYPES = frozenset({"read", "rule", "note", "info"})
+WIDE_TYPES = frozenset({"figure", "statblock", "sheet"})
+COLUMN_KEYS = ("col1", "col2")
+
 
 def _blocks(spec: dict):
     for key in BLOCK_KEYS:
@@ -112,6 +119,71 @@ def classify(spec: dict) -> dict:
     }
 
 
+def _page_hints(spec: dict) -> list[dict]:
+    """Warning-only hints for blocks that fight the page rhythm or column width."""
+    file = str(spec.get("_file") or "")
+    pages = [file] if file else []
+    length_blocks = []
+    narrow_blocks = []
+    callouts = 0
+    for key in BLOCK_KEYS:
+        full_width = key in ("top", "bottom")
+        chars_per_line = 40 if full_width else 18
+        for block in spec.get(key) or []:
+            if not isinstance(block, dict):
+                continue
+            kind = str(block.get("type") or "")
+            if kind in CALLOUT_TYPES:
+                callouts += 1
+            if key in COLUMN_KEYS and (
+                kind in WIDE_TYPES
+                or (kind == "table" and (block.get("wide") or len(block.get("head") or []) >= 5))
+            ):
+                narrow_blocks.append({
+                    "kind": kind,
+                    "placement": key,
+                    "columns": len(block.get("head") or []),
+                })
+            if kind in HINT_LIMITS:
+                text = str(block.get("text") or "").strip()
+                if not text:
+                    continue
+                lines = max(1, (len(text) + chars_per_line - 1) // chars_per_line)
+                if lines > HINT_LIMITS[kind]:
+                    length_blocks.append({
+                        "kind": kind,
+                        "placement": key,
+                        "estimatedLines": lines,
+                        "limit": HINT_LIMITS[kind],
+                    })
+    issues = []
+    if length_blocks:
+        issues.append({
+            "level": "warning",
+            "code": "callout-length",
+            "pages": pages,
+            "blocks": length_blocks,
+            "message": "提示框内容过长",
+        })
+    if callouts > 3:
+        issues.append({
+            "level": "warning",
+            "code": "callout-density",
+            "pages": pages,
+            "count": callouts,
+            "message": "单页提示框过多",
+        })
+    if narrow_blocks:
+        issues.append({
+            "level": "warning",
+            "code": "narrow-placement",
+            "pages": pages,
+            "blocks": narrow_blocks,
+            "message": "跨栏块放在栏内",
+        })
+    return issues
+
+
 def audit(specs: list[dict]) -> dict:
     """Book-wide shape audit: a plan for ``normalize()`` plus review issues.
 
@@ -146,6 +218,9 @@ def audit(specs: list[dict]) -> dict:
             "labels": drifted,
             "message": "同一个标签既做过标题，又出现在段首",
         })
+
+    for spec in specs:
+        issues.extend(_page_hints(spec))
 
     return {
         "ok": not issues,
@@ -190,6 +265,28 @@ def normalize(spec: dict, plan: dict) -> tuple[dict, int]:
 def warning_text(issue: dict) -> str:
     """One-line, actionable message for CHECK warnings."""
     pages = "、".join(issue.get("pages") or []) or "全书"
+    code = issue.get("code")
+    if code == "callout-length":
+        details = "、".join(
+            f"{item.get('kind', '?')} 约 {item.get('estimatedLines', '?')} 行（建议 ≤{item.get('limit', '?')}）"
+            for item in (issue.get("blocks") or [])[:4]
+        )
+        return (
+            f"排版提示：第 {pages} 页 {details}；长内容改成正文，或把提示框拆成短句/移到跨栏。"
+        )
+    if code == "callout-density":
+        return (
+            f"排版提示：第 {pages} 页有 {issue.get('count', '?')} 个提示框（read/rule/note/info，建议 ≤3）；"
+            "合并重复提示，或把次要内容改为正文/列表。"
+        )
+    if code == "narrow-placement":
+        details = "、".join(
+            f"{item.get('kind', '?')}（{item.get('placement', '?')}）"
+            for item in (issue.get("blocks") or [])[:4]
+        )
+        return (
+            f"排版提示：第 {pages} 页 {details} 放在栏内；宽表/图/数据块建议移到 top/bottom 跨栏。"
+        )
     labels = "、".join((issue.get("labels") or [])[:6])
     labels = f"；{labels}" if labels else ""
     return (

@@ -13,6 +13,28 @@
 - 不确定处标 `[待校对]`，不编造数值/规则/表格内容。
 - 语音字体：角色台词 `voice:"speech"`（楷体）、GM 描述/朗读 `voice:"gm"`（仿宋，`read` 块默认）、书信 `voice:"letter"`（楷体+信纸框）；整段引号/称谓落款会被自动标注，其余显式写。只用静态字体，禁变量字体/SVG 文字（Type3）。
 
+## 选块与放置（内容 → 块 → 位置）
+
+| 内容 | 块 | 放哪里 / 一眼识别 |
+|---|---|---|
+| 正文、叙事 | `p` | 栏内；纸底宋体 |
+| 能力/术语条目 | `term` | 栏内；无底色+细金左边 |
+| 角色说出口的话 | `voice:"speech"` | 栏内；楷体 |
+| 朗读、GM 描述 | `read` | 栏内或 top；浅纸底+金左边+READ |
+| 书信/日记 | `voice:"letter"` | 栏内或 top；楷体+双线信纸框 |
+| 核心规则（短） | `rule` | 优先 top/bottom；墨黑底+金顶线 |
+| 裁判建议/译注 | `note` | 栏内；浅金底+NOTE |
+| 中性说明 | `info` | 栏内；青底+深青左边 |
+| 可横向比较数据 | `table` | top/bottom 或栏内；`wide`/≥5 列必须跨栏 |
+| 怪物/NPC 数值 | `statblock` | top/bottom；深蓝底 |
+| NPC/房间卡 | `card` | 栏内；浅纸底+红左边 |
+| PC 角色卡 | `sheet` | top/bottom；金顶带+人像 |
+| 短引文/气氛句 | `quote` / `pullquote` | 栏内；分别点线/金线；不替代规则 |
+| 插图 | `figure` | top/bottom；图注必填 |
+| 原卡附录 | `.source-card` | 附录 bottom；双线边 |
+
+**别放错**：长规则改回 `p`（`rule` ≤5 行）；`note`/`info` 不承载核心规则；宽表/图/`statblock`/`sheet` 不放 `col1`/`col2`；一页 `read/rule/note/info` 提示框 ≤3 个；`rule`/`note` 超过约 5/6 行改正文；`card`/`sheet`/`.source-card` 不要互换。完整对照与禁忌见 `STYLE.md` §2.2、§5、§6.3。
+
 ## 版式速查
 
 - 标题：中文 28–36 pt；节标题 18–22 pt；正文 10–12 pt。

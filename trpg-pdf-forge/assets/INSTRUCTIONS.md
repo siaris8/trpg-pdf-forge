@@ -220,6 +220,7 @@
 ```
 
 - 一个输出页可合并多个源页（`src: [22,23]`）；进度按源页计。
+- **选块与放置**：先看 `.trpg/STYLE-MINI.md` 的「内容 → 块 → 位置」对照；视觉签名（表面/边缘/标签）见 `.trpg/STYLE.md` §2.2。长规则改回 `p`，宽表/图/`statblock`/`sheet` 放 `top`/`bottom` 跨栏；一页提示框尽量 ≤3 个。`batch-check` 会用 `callout-length` / `callout-density` / `narrow-placement` 给出非阻断提示。
 - 条目（能力名、规则名、专有术语）用 `{ "type": "term", "name": "…", "text": "…" }`，不要写成 `"名称：正文"` 段落。
 - 不要输出无法校验的自由 HTML；HTML 只由 `build-book.py` 生成。
 - 未知块类型/缺 `src`/表格列不齐/`【】` 占位符会被 `batch-check.py` 拒绝。

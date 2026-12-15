@@ -369,11 +369,12 @@ class Renderer:
         self.voice_converted += voice_converted
         for voice, count in voice_counts.items():
             self.voice_counts[voice] += count
-        cls = "page" + (" dense" if spec.get("dense") else "")
-        out = [f'<section class="{cls}">']
         opener = spec.get("opener")
+        has_flow = bool(spec.get("top") or spec.get("col1") or spec.get("col2") or spec.get("bottom"))
+        cls = "page" + (" dense" if spec.get("dense") else "")
+        layout_attr = ' data-layout="sparse"' if opener and not has_flow else ""
+        out = [f'<section class="{cls}"{layout_attr}>']
         if opener:
-            has_flow = bool(spec.get("top") or spec.get("col1") or spec.get("col2"))
             out.append('<div class="opener compact">' if has_flow else '<div class="opener">')
             if opener.get("art"):
                 out.append(
