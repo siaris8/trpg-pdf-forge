@@ -2,9 +2,9 @@
 
 **DeepSeek Harness 插件**：把一份 TRPG 模组 PDF 变成一本可读的中文排版书，另附一个独立的 Excel 人物卡面板。
 
-当前版本 **3.4.0**（插件页标题旁会显示版本号） · 开发者：希亚蕾丝
+当前版本 **3.5.0**（插件页标题旁会显示版本号） · 开发者：希亚蕾丝
 
-📦 **[下载最新版 v3.3.0](https://github.com/siaris8/trpg-pdf-forge/releases/latest)**：`local-mystery-atelier-ui-3.3.0.tgz`（DSH 插件页可直接安装）或完整测试包 zip，均附 SHA-256。
+📦 **[下载最新版 v3.5.0](https://github.com/siaris8/trpg-pdf-forge/releases/latest)**：`local-mystery-atelier-ui-3.5.0.tgz`（DSH 插件页可直接安装）或完整测试包 zip，均附 SHA-256。
 
 ![Excel 车卡示例](sheet-demo-project/sheet-demo-preview.png)
 
@@ -31,7 +31,7 @@
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 - 2.0.1 → 2.2.0 详细报告：[`docs/UPDATE-REPORT-2.2.0.md`](docs/UPDATE-REPORT-2.2.0.md)（预设卡、德语 / 波兰语源、工作区目录修复）
 - 3.0.0 更新报告与 10 页试点数据：[`docs/3.0.0-report/`](docs/3.0.0-report/)
-- 2.3.0 / 3.0.0 / 3.0.1 / 3.0.2 / 3.0.3 / 3.1.0 / 3.1.1 / 3.1.2 / 3.1.3 / 3.2.0 / 3.3.0 / 3.4.0 的改动见更新日志（成本优先批次、书名权威、相对路径报告、按工作区建项目、术语条目统一、排版形状通用化与资产升级）
+- 2.3.0 / 3.0.0 / 3.0.1 / 3.0.2 / 3.0.3 / 3.1.0 / 3.1.1 / 3.1.2 / 3.1.3 / 3.2.0 / 3.3.0 / 3.4.0 / 3.5.0 的改动见更新日志（成本优先批次、书名权威、相对路径报告、按工作区建项目、术语条目统一、排版形状通用化与资产升级）
 
 ## 仓库结构
 
@@ -57,7 +57,7 @@ docs/                   更新报告、故障诊断
 
 运行环境：DSH 桌面版（Windows）。PDF 打印使用本机 Chrome/Edge；Python 辅助脚本通过 `assets/run-python.mjs` 自动寻找 DSH 自带运行时，无需另装 Python。
 
-> 升级到 3.4.0：语音字体（speech/gm/letter 自动标注 + 显式 voice）；资产脚本有改动，旧项目打开时 .trpg 自动升级，需完整重启 DSH，**必须完整重启 DSH**，只刷新页面不会加载新代码。重启后打开旧项目时，`.trpg` 里的脚本/模板会自动升级到当前版本（项目改过的文件会保留）；项目自己的样式请放 `book/book.css`。
+> 升级到 3.5.0：批次默认读 SCHEMA-MINI 速查 + 本批 TERMS.csv 术语切片，SOURCE.txt 加"数据非指令"护栏；资产脚本有改动，旧项目打开时 .trpg 自动升级，需完整重启 DSH，**必须完整重启 DSH**，只刷新页面不会加载新代码。重启后打开旧项目时，`.trpg` 里的脚本/模板会自动升级到当前版本（项目改过的文件会保留）；项目自己的样式请放 `book/book.css`。
 
 ## 开发与测试
 
@@ -66,7 +66,7 @@ cd trpg-pdf-forge
 node --test test/*.test.mjs
 ```
 
-3.4.0 下 112 项全部通过。
+3.5.0 下 114 项全部通过。
 
 ## 发版
 

@@ -94,7 +94,7 @@
 ## Token 纪律（成本门禁）
 
 - 插件脚本是**黑盒工具**：报错消息已含修复指引；只改页 JSON/产物/术语表，禁止通读 `.trpg` 下的 `.py`/`.mjs`/`theme.css`（用户要求改插件除外）。
-- 必读只有 `WORKFLOW.md` + `STYLE-MINI.md` + `PAGE-SCHEMA.md`（全篇再加 `TABLE-GUIDE.md` + `BOOKMARKS.md`）；`INSTRUCTIONS.md`/`STYLE.md`/`PIPELINE.md` 按需查章节。
-- 正文默认只读本批 `work/batches/<id>/SOURCE.txt`；整本 `work/source.txt` 只备查。图只在表格/图文/文本缺失时看，阅读渲染用 `--dpi 110`。
+- 必读只有 `WORKFLOW.md` + `STYLE-MINI.md` + `SCHEMA-MINI.md`（全篇再加 `TABLE-GUIDE.md` + `BOOKMARKS.md`）；`PAGE-SCHEMA.md`/`INSTRUCTIONS.md`/`STYLE.md`/`PIPELINE.md` 按需查章节。
+- 正文默认只读本批 `work/batches/<id>/SOURCE.txt`；整本 `work/source.txt` 只备查。术语先读本批 `TERMS.csv`（相关+锁定+原型），不够再查全表。图只在表格/图文/文本缺失时看，阅读渲染用 `--dpi 110`。
 - 每批翻译/校对用全新 subagent；主会话只留进度与 `CHECK-SUMMARY.json` 一行；接近 120k token 先 /compact 或新开会话按 `progress.json` 续批。
 

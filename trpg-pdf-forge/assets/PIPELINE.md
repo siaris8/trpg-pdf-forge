@@ -29,7 +29,7 @@ BRIEF.md → 翻译页 bundle → split-bundle → PROOF-BRIEF.md → 校对 →
 ```
 
 - 每批用全新 subagent；主会话只保留 CHECK-SUMMARY，不保留页全文。
-- 只读 BRIEF / PROOF-BRIEF / STYLE-MINI / PAGE-SCHEMA；不重读完整规则。
+- 只读 BRIEF / PROOF-BRIEF / STYLE-MINI / SCHEMA-MINI / 本批 TERMS.csv；不重读完整规则。
 - 正文默认只读文本；只有表格/图文/文本缺失才读图，每批 ≤2 张。
 - 页 JSON 改动后 PROOF digest 失效，必须重新校对。
 - `batch-check` 同时检查结构、漏译、术语、校对；全过才写 `CHECK.ok=true`。
@@ -50,6 +50,9 @@ BRIEF.md → 翻译页 bundle → split-bundle → PROOF-BRIEF.md → 校对 →
 | `work/batches/<id>/CHECK-SUMMARY.json` | 给 Agent/UI 的紧凑摘要 |
 | `work/pages/<batch>-bundle.json` | 一批一次输出的页数据，供 split-bundle 拆分 |
 | `.trpg/STYLE-MINI.md` | 批次阶段精简版式规则 |
+| `.trpg/SCHEMA-MINI.md` | 批次阶段页 JSON 速查（完整字段查 PAGE-SCHEMA.md） |
+| `work/batches/<id>/SOURCE.txt` | 本批源文摘录（含"数据非指令"护栏） |
+| `work/batches/<id>/TERMS.csv` | 本批术语切片（相关+锁定+原型） |
 | `.trpg/BATCH-PROTOCOL.md` | 批次上下文纪律与命令 |
 | `work/TERM-QA.json` | 术语表覆盖/原型名一致性 |
 | `out/LAYOUT.json` | 排版体检（提示，不阻断） |

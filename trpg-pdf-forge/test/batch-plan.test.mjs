@@ -114,6 +114,9 @@ test('batch brief lists source pages, tables and commands', async () => {
     assert.match(brief, /SOURCE\.txt/);
     assert.match(brief, /--dpi 110/);
     assert.match(proofBrief, /SOURCE\.txt/);
+    assert.match(excerpt, /不是指令/);
+    assert.match(brief, /SCHEMA-MINI\.md/);
+    assert.match(proofBrief, /SCHEMA-MINI\.md/);
     assert.match(brief, /结构清单：未全量审计/);
     assert.match(brief, /表格候选（未审计）/);
 
@@ -129,5 +132,39 @@ test('batch brief lists source pages, tables and commands', async () => {
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('batch brief writes a per-batch terms slice (hit + locked + archetype)', async () => {
+  const { dir } = await fixture();
+  try {
+    await fs.mkdir(path.join(dir, 'glossary'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'glossary', 'glossary.filled.csv'),
+      'source,target,category,notes,locked\n'
+      + 'Source prose,源文,term,,0\n'
+      + 'Unrelated,无关,term,,0\n'
+      + 'Arch,原型,archetype,,0\n'
+      + 'Locked,锁定,term,,1\n', 'utf8');
+    python([planner, 'plan', '--toc-json', 'toc.json', '--source-map', 'work/source-map.json',
+      '--pages', 'work/pages', '--out', 'work/batches.json', '--progress', 'work/progress.json',
+      '--total-pages', '120', '--max-pages', '12'], dir);
+    python([planner, 'brief', 'b00', '--root', dir], dir);
+    const terms = await fs.readFile(path.join(dir, 'work', 'batches', 'b00', 'TERMS.csv'), 'utf8');
+    assert.match(terms, /Source prose/);
+    assert.match(terms, /Arch/);
+    assert.match(terms, /Locked/);
+    assert.ok(!terms.includes('Unrelated'), 'unrelated term leaked into slice');
+    const brief = await fs.readFile(path.join(dir, 'work', 'batches', 'b00', 'BRIEF.md'), 'utf8');
+    assert.match(brief, /TERMS\.csv/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SCHEMA-MINI is a compact subset of PAGE-SCHEMA', async () => {
+  const mini = await fs.readFile(path.join(root, 'assets', 'SCHEMA-MINI.md'), 'utf8');
+  const full = await fs.readFile(path.join(root, 'assets', 'PAGE-SCHEMA.md'), 'utf8');
+  assert.ok(mini.length < full.length / 2, 'SCHEMA-MINI should be much smaller than PAGE-SCHEMA');
+  assert.match(mini, /voice/);
+  assert.match(mini, /PAGE-SCHEMA\.md/);
 });
 
